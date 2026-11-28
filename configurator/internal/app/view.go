@@ -128,6 +128,7 @@ func (a *App) mainMenu(r rl.Rectangle) {
 		{Label: "Import backup…", Icon: ui.IconFolder, Disabled: !ready},
 		{Label: "Reset calibration…", Icon: ui.IconUndo, Disabled: !ready || a.calibrating(), Divider: true},
 		{Label: "Factory reset…", Icon: ui.IconWarn, Danger: true, Disabled: !ready},
+		{Label: "Enter flashing mode…", Icon: ui.IconSave, Disabled: !ready},
 		{Label: "Settings…", Icon: ui.IconGear, Divider: true},
 		{Label: "About", Icon: ui.IconInfo},
 	}
@@ -146,8 +147,12 @@ func (a *App) mainMenu(r rl.Rectangle) {
 				"Unsaved changes in this window are discarded too. Consider exporting a backup first.",
 				"Erase everything", true, func() { a.mgr.Do(device.Op{Kind: device.OpFactoryReset}) })
 		case 4:
-			a.dialog = dlgSettings
+			a.ask("Enter flashing mode?", flashModeHelp+" The gamepad stops working until then. "+
+				"Saved settings and calibration are kept; unsaved changes in this window are not sent to the device.",
+				"Enter flashing mode", false, func() { a.mgr.Do(device.Op{Kind: device.OpBootloader}) })
 		case 5:
+			a.dialog = dlgSettings
+		case 6:
 			a.dialog = dlgAbout
 		}
 	})
@@ -278,6 +283,10 @@ func (a *App) banner(x, y, w float32, col rl.Color, title, body string) float32 
 
 // --- not connected -------------------------------------------------------------
 
+// flashModeHelp explains the boot ROM's USB drive (same as holding BOOT at power-up).
+const flashModeHelp = "The device restarts as a USB drive named RP2350, as if BOOT were held while plugging it in. " +
+	"Copy a .uf2 firmware file to that drive to flash it."
+
 func (a *App) connectView(r rl.Rectangle) {
 	c := a.ui
 	w := min(a.S(560), r.Width-a.S(40))
@@ -293,6 +302,12 @@ func (a *App) connectView(r rl.Rectangle) {
 		title, body = "Restarting the device…", "Waiting for it to reconnect."
 	case device.Connecting:
 		title, body = "Connecting…", "Talking to "+s.Port+"."
+	case device.Disconnected:
+		if a.flashMode {
+			title, body = "The device is in flashing mode", flashModeHelp+" It reconnects here when the new firmware starts."
+			break
+		}
+		fallthrough
 	default:
 		ids := make([]string, len(a.set.DeviceIDs))
 		for i, id := range a.set.DeviceIDs {

@@ -41,6 +41,11 @@ flashing, the device starts with defaults and needs to be calibrated once.
   loop.
 - **Axis LED effects:** Glow, Bar (level meter) and Dot (moving point),
   applied per LED chain; a single selected LED glows as an indicator.
+- **Turbo** for any button: autofire while held, with its own frequency
+  (0.5-25 Hz) and duty cycle (5-95 %). It starts with a press, so it adds
+  no delay, and the button's LEDs blink with it.
+- **Flashing mode on command:** the device can restart into its USB
+  bootloader (the `RP2350` drive) without the BOOT button.
 - **Recovery image** `reset-settings.uf2`, which erases the settings
   without reflashing.
 - **Reproducible builds**, with versioning from git tags.
@@ -73,9 +78,13 @@ The configurator was rewritten, with its own UI toolkit replacing raygui.
 - **Connecting to other firmware:** a device that answers in another
   protocol (for example older firmware) is reported once as incompatible
   instead of being retried in a loop.
+- **Enter flashing mode** in the menu restarts the device as the `RP2350`
+  drive for a firmware update, so the BOOT button is not needed.
 - **Log:** monospace, scrollable, with mouse selection and copy. The
   status bar sits on top of the log and moves with it.
 - **Frame rate setting** for high refresh rate displays.
+- **Turbo controls** on every button card: a switch, frequency and duty
+  cycle, with the press and release times shown on hover.
 - **Clear edit state.**
   - Unsaved changes are marked per field and can be undone individually.
   - Device-reported errors are shown on the affected fields.

@@ -11,6 +11,7 @@
 #include "hardware/pio.h"
 #include "hardware/sync.h"
 #include "hardware/watchdog.h"
+#include "pico/bootrom.h"
 #include "pico/stdlib.h"
 #include "pico/unique_id.h"
 #include "tusb.h"
@@ -226,6 +227,13 @@ void hal_watchdog_feed(void) { watchdog_update(); }
 
 void hal_reboot(void) {
 	watchdog_reboot(0, 0, 0);
+	while (1)
+		tight_loop_contents();
+}
+
+void hal_reboot_bootloader(void) {
+	// No activity LED, both interfaces (UF2 drive and picotool) enabled.
+	reset_usb_boot(0, 0);
 	while (1)
 		tight_loop_contents();
 }

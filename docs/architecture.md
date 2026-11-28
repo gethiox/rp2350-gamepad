@@ -7,7 +7,7 @@ src/core/          portable C, compiled for the RP2350 and for the PC
   storage.c        power-loss safe persistence (two flash slots)
   calib.c          calibration sessions and the stick gesture recogniser
   axis.c           calibrated ADC -> -1..1 (centred / linear / stick)
-  input.c          ADC smoothing, button debouncing
+  input.c          ADC smoothing, button debouncing, turbo timing
   leds.c           colour mixing, axis LED effects, ordered dithering
   hid.c            HID report descriptor and report packing
   frame.c, crc32.c framing of the serial protocol
@@ -141,7 +141,8 @@ DMA channel per pin. LEDs are numbered across the pins in order, and
 every input has a 64-bit LED mask.
 
 Each input adds its colour to the LEDs in its mask:
-- **Buttons** light their LEDs fully while pressed.
+- **Buttons** light their LEDs fully while pressed (with turbo: while the
+  turbo output is pressed, so they blink with it).
 - **Axes** depend on their effect:
   - *Glow*: every LED in proportion to the square of the deflection.
   - *Bar*: the LEDs are segments of a line; the bar covers the part

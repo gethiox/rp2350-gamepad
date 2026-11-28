@@ -82,7 +82,7 @@ func TestSimHandshakeAndValidation(t *testing.T) {
 	if s.Config.Magic != proto.ConfigMagic || s.Config.NumAxes != 4 || s.Limits.PlatformAxes != 4 {
 		t.Fatalf("unexpected config/limits: axes %d, platform %d", s.Config.NumAxes, s.Limits.PlatformAxes)
 	}
-	if s.Config.UsbProduct.String() != "gamepad" || s.Config.UsbManufacturer.String() != "rp2350" {
+	if s.Config.UsbProduct.String() != "RP2350 Gamepad" || s.Config.UsbManufacturer.String() != "RP2350" {
 		t.Fatalf("strings: %q %q", s.Config.UsbManufacturer, s.Config.UsbProduct)
 	}
 	waitTelemetry(t, m, func(proto.Telemetry) bool { return true })
@@ -159,8 +159,24 @@ func TestSimSaveRebootVerify(t *testing.T) {
 	}
 	time.Sleep(200 * time.Millisecond)
 	s = waitState(t, m, Ready, 10*time.Second)
-	if s.Config.UsbProduct.String() != "gamepad" || s.Hello.Flags&proto.HelloStorageEmpty == 0 {
+	if s.Config.UsbProduct.String() != "RP2350 Gamepad" || s.Hello.Flags&proto.HelloStorageEmpty == 0 {
 		t.Fatalf("expected defaults after factory reset, got %q flags %x", s.Config.UsbProduct, s.Hello.Flags)
+	}
+}
+
+// The simulator has no bootloader: it exits as if restarting and comes back
+// unchanged, like a device that was flashed with the same firmware.
+func TestSimBootloader(t *testing.T) {
+	m := simManager(t)
+	cfg := m.Snapshot().Config
+	m.Do(Op{Kind: OpBootloader})
+	if r := waitResult(t, m, OpBootloader); !r.OK {
+		t.Fatalf("bootloader: %+v", r)
+	}
+	time.Sleep(200 * time.Millisecond)
+	s := waitState(t, m, Ready, 10*time.Second)
+	if s.Config != cfg {
+		t.Fatal("settings changed after entering flashing mode")
 	}
 }
 

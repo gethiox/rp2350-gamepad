@@ -53,6 +53,7 @@ typedef struct {
 
 	// system
 	bool reboot_requested;
+	bool bootloader_requested; // hal_reboot_bootloader (also sets reboot_requested)
 	void (*on_reboot)(void); // optional (simulator)
 	void (*on_flash_change)(void);
 	void (*on_sim_input)(const gp_sim_input_t* in);

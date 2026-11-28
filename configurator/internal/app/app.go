@@ -65,6 +65,7 @@ type App struct {
 	errsDone bool
 
 	discardOnNextConfig bool // factory reset: drop edits once defaults arrive
+	flashMode           bool // the device was sent to its bootloader and has not come back yet
 
 	// UI state
 	dialog     dialogKind
@@ -122,6 +123,9 @@ func (a *App) syncState() {
 		break
 	}
 	a.snap = a.mgr.Snapshot()
+	if a.snap.State != device.Disconnected {
+		a.flashMode = false
+	}
 	if a.snap.State == device.Ready {
 		if a.snap.Hello.ChipID != a.chipID && a.ed.Loaded() {
 			// a different physical device: its configuration is unrelated
@@ -180,6 +184,9 @@ func (a *App) onResult(r device.Result) {
 	case r.OK && r.Kind == device.OpFactoryReset:
 		a.toast("Factory reset done", ui.ColGood)
 		a.discardOnNextConfig = true
+	case r.OK && r.Kind == device.OpBootloader:
+		a.flashMode = true
+		a.toast("The device is in flashing mode", ui.ColGood)
 	case r.OK && (r.Kind == device.OpCalCancel || r.Kind == device.OpCalStart):
 	case r.OK:
 		a.toast(strings.ToUpper(r.Message[:1])+r.Message[1:], ui.ColGood)

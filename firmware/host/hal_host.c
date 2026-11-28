@@ -180,6 +180,11 @@ void hal_reboot(void) {
 		hal_host.on_reboot();
 }
 
+void hal_reboot_bootloader(void) {
+	hal_host.bootloader_requested = true;
+	hal_reboot();
+}
+
 void hal_sim_input(const gp_sim_input_t* in) {
 	if (hal_host.on_sim_input)
 		hal_host.on_sim_input(in);

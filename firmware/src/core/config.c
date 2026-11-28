@@ -6,6 +6,7 @@
 #include <string.h>
 
 #include "hal.h"
+#include "input.h"
 
 // ---------------------------------------------------------------------------
 // Defaults
@@ -29,8 +30,8 @@ void gp_config_defaults(gp_config_t* c) {
 
 	c->usb_vid = DEFAULT_VID;
 	c->usb_pid = DEFAULT_PID;
-	strcpy(c->usb_manufacturer, "rp2350");
-	strcpy(c->usb_product, "gamepad");
+	strcpy(c->usb_manufacturer, "RP2350");
+	strcpy(c->usb_product, "RP2350 Gamepad");
 	c->usb_serial[0]   = 0; // chip unique ID
 	c->hid_rate_hz	   = 250;
 	c->hid_report_id   = 1;
@@ -92,6 +93,8 @@ void gp_config_defaults(gp_config_t* c) {
 		gp_button_cfg_t* b = &c->buttons[i];
 		b->pin			   = i < 8 ? btn_pins[i] : GP_PIN_NONE;
 		b->led_mask[0]	   = i < 8 ? btn_leds[i] : 0;
+		b->turbo_rate	   = 100; // 10 Hz, 50 % (turbo itself is off)
+		b->turbo_duty	   = 50;
 		if (i == 2 || i == 3)
 			set_color(&b->color, 255, 0, 0);
 		else if (i >= 4 && i < 8)
@@ -176,6 +179,8 @@ void gp_limits_build(gp_limits_t* l) {
 	range(l, GP_F_NUM_LED_PINS, 0, l->platform_led_pins);
 	range(l, GP_F_LED_COUNT, 1, GP_MAX_LEDS);
 	range(l, GP_F_AXIS_LED_EFFECT, 0, GP_LED_FX_MAX);
+	range(l, GP_F_BUTTON_TURBO_RATE, GP_TURBO_RATE_MIN, GP_TURBO_RATE_MAX);
+	range(l, GP_F_BUTTON_TURBO_DUTY, GP_TURBO_DUTY_MIN, GP_TURBO_DUTY_MAX);
 	range(l, GP_F_CAL_HOLD, 200, 10000);
 	range(l, GP_F_RESET_HOLD, 0, 60000);
 	range(l, GP_F_BRIGHTNESS, 0, 1000);
@@ -298,6 +303,34 @@ static void check_dz(vctx_t* v, const gp_limits_t* l, uint8_t f_center, uint8_t 
 			l->ranges[f_outer].max / 10);
 	if ((uint32_t)center + outer > l->dz_sum_max)
 		err(v, f_outer, idx, "%s: centre + outer deadzone must not exceed %u %%", who, l->dz_sum_max / 10);
+}
+
+// Turbo: rate and duty in range (or 0 = unset while off), and both phases long
+// enough that every press and release reaches the host.
+static void check_turbo(vctx_t* v, const gp_limits_t* l, const gp_config_t* c, const gp_button_cfg_t* b,
+						uint8_t idx, const char* who) {
+	bool on = b->flags & GP_BTN_TURBO;
+	bool rate_ok = in_range(l, GP_F_BUTTON_TURBO_RATE, b->turbo_rate);
+	bool duty_ok = in_range(l, GP_F_BUTTON_TURBO_DUTY, b->turbo_duty);
+	if (!rate_ok && (on || b->turbo_rate))
+		err(v, GP_F_BUTTON_TURBO_RATE, idx, "%s: turbo frequency must be %u.%u..%u Hz", who,
+			GP_TURBO_RATE_MIN / 10, GP_TURBO_RATE_MIN % 10, GP_TURBO_RATE_MAX / 10);
+	if (!duty_ok && (on || b->turbo_duty))
+		err(v, GP_F_BUTTON_TURBO_DUTY, idx, "%s: turbo duty cycle must be %u..%u %%", who, GP_TURBO_DUTY_MIN,
+			GP_TURBO_DUTY_MAX);
+	if (!on || !rate_ok || !duty_ok || !c->hid_rate_hz || !c->poll_rate_hz)
+		return;
+	uint32_t tick	= 1000000u / (c->hid_rate_hz < c->poll_rate_hz ? c->hid_rate_hz : c->poll_rate_hz);
+	uint32_t need	= GP_TURBO_MIN_REPORTS * tick;
+	uint32_t period = gp_turbo_period_us(b->turbo_rate);
+	uint32_t on_us	= period / 100u * b->turbo_duty;
+	uint32_t shortest = on_us < period - on_us ? on_us : period - on_us;
+	if (shortest < need)
+		err(v, GP_F_BUTTON_TURBO_DUTY, idx,
+			"%s: turbo %s lasts %u.%u ms, shorter than %u USB reports (%u.%u ms); lower the frequency, move the "
+			"duty cycle toward 50 %% or raise the report rate",
+			who, on_us == shortest ? "press" : "release", (unsigned)(shortest / 1000), (unsigned)(shortest % 1000 / 100),
+			GP_TURBO_MIN_REPORTS, (unsigned)(need / 1000), (unsigned)(need % 1000 / 100));
 }
 
 int gp_config_validate(const gp_config_t* c, const gp_limits_t* l, gp_error_list_t* out) {
@@ -427,8 +460,9 @@ int gp_config_validate(const gp_config_t* c, const gp_limits_t* l, gp_error_list
 		const gp_button_cfg_t* b = &c->buttons[i];
 		snprintf(who, sizeof(who), "Button %d", i + 1);
 		claim_pin(&v, owners, l, b->pin, "Button", i, GP_F_BUTTON_PIN, l->button_pins, "for a button");
-		if (b->flags || b->reserved)
+		if (b->flags & ~GP_BTN_FLAGS_ALL)
 			err(&v, GP_F_BUTTON_FLAGS, (uint8_t)i, "%s: unknown option bits", who);
+		check_turbo(&v, l, c, b, (uint8_t)i, who);
 		if (MASK_OUTSIDE(b->led_mask))
 			err(&v, GP_F_BUTTON_LED_MASK, (uint8_t)i, "%s: lights an LED that does not exist", who);
 		check_color(&v, GP_F_BUTTON_COLOR, (uint8_t)i, &b->color, who);

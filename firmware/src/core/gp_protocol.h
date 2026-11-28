@@ -9,7 +9,9 @@
 // mirror structures match byte-for-byte.
 //
 // Compatibility rules:
-//  * Any change to a struct below MUST bump the matching *_VERSION constant.
+//  * Any change to a struct below MUST bump the matching *_VERSION constant,
+//    except giving a meaning to reserved bytes whose 0 keeps the old
+//    behaviour (stored data stays valid as-is).
 //  * Old stored versions are either migrated (see storage.c) or replaced
 //    by defaults; they are never interpreted with a newer layout.
 //  * GP_PROTO_VERSION is bumped whenever commands or payloads change.
@@ -34,7 +36,7 @@
 #define GP_ADC_MAX	   4095
 #define GP_PIN_NONE	   0xFF
 
-#define GP_PROTO_VERSION  1
+#define GP_PROTO_VERSION  2
 #define GP_CONFIG_MAGIC	  0x43475052u // "RPGC"
 #define GP_CONFIG_VERSION 1
 #define GP_CAL_MAGIC	  0x41435052u // "RPCA"
@@ -85,10 +87,23 @@ typedef struct {
 	uint32_t   led_mask[2]; // LEDs that react to this axis
 } gp_axis_cfg_t;
 
+// Button flags
+#define GP_BTN_TURBO	 0x01 // autofire while held (turbo_rate / turbo_duty)
+#define GP_BTN_FLAGS_ALL 0x01
+
+// Turbo limits. turbo_rate/turbo_duty may also be 0 ("not set", e.g. a
+// configuration saved before turbo existed) while GP_BTN_TURBO is off.
+#define GP_TURBO_RATE_MIN 5	  // 0.5 Hz (units of 0.1 Hz)
+#define GP_TURBO_RATE_MAX 250 // 25 Hz
+#define GP_TURBO_DUTY_MIN 5	  // percent
+#define GP_TURBO_DUTY_MAX 95
+#define GP_TURBO_MIN_REPORTS 2 // each on/off phase spans at least this many USB reports and polls
+
 typedef struct {
-	uint8_t	   pin;		 // any GPIO, active low (button to GND)
-	uint8_t	   flags;	 // reserved, must be 0
-	uint16_t   reserved; // must be 0
+	uint8_t	   pin;		   // any GPIO, active low (button to GND)
+	uint8_t	   flags;	   // GP_BTN_*
+	uint8_t	   turbo_rate; // presses per second in 0.1 Hz
+	uint8_t	   turbo_duty; // percent of each turbo period the button reads pressed
 	gp_color_t color;
 	uint32_t   led_mask[2]; // LEDs that light while pressed
 } gp_button_cfg_t;
@@ -243,6 +258,7 @@ enum {
 	GP_CMD_FACTORY_RESET	 = 0x0E, // -> status, then erases storage and reboots
 	GP_CMD_REBOOT			 = 0x0F, // -> status, then reboots
 	GP_CMD_RESET_CALIBRATION = 0x10, // -> status; calibration back to defaults (saved)
+	GP_CMD_BOOTLOADER		 = 0x11, // -> status, then restarts into the USB bootloader (UF2 drive)
 	GP_CMD_SIM_INPUT		 = 0x70, // simulator only: gp_sim_input_t -> status
 };
 
@@ -337,6 +353,8 @@ enum {
 	GP_F_CAL_GROUP,
 	GP_F_LED_COUNT,
 	GP_F_AXIS_LED_EFFECT,
+	GP_F_BUTTON_TURBO_RATE,
+	GP_F_BUTTON_TURBO_DUTY, // 50
 	GP_F_COUNT
 };
 

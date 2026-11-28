@@ -20,9 +20,11 @@ packaging/       udev rule, macOS bundle info, release notes
 scripts/build-firmware.sh          # -> dist/rp2350-gamepad-<version>.uf2
 ```
 
-This downloads the pinned Pico SDK and Arm toolchain into `.cache/` the
-first time. It needs `git`, `cmake`, `ninja`, `python3`, `curl` and `tar`;
-if any are missing it lists all of them at once.
+This downloads the pinned Pico SDK, Arm toolchain and picotool into
+`.cache/` the first time, and builds the host tools picotool and pioasm
+there once. Later builds reuse them and take a few seconds. Delete
+`.cache/` to start over. It needs `git`, `cmake`, `ninja`, `python3`,
+`curl` and `tar`; if any are missing it lists all of them at once.
 
 ### With your own toolchain (any OS)
 
