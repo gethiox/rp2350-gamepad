@@ -380,3 +380,47 @@ func (a *App) endForm(key string, f *form, top float32) float32 {
 	a.formH[key] = h
 	return top + h
 }
+
+// --- outdated firmware ---------------------------------------------------------
+
+// outdatedNote draws a warning triangle followed by "Outdated firmware" (or
+// just the triangle when r is too narrow) and explains note on hover.
+func (a *App) outdatedNote(id ui.ID, r rl.Rectangle, note string) {
+	c := a.ui
+	is := a.S(15)
+	c.DrawIcon(ui.IconWarn, r.X+is/2, r.Y+r.Height/2, is, ui.ColWarn)
+	const label = "Outdated firmware"
+	if tw, _ := c.Measure(ui.TSmall, label); r.Width >= is+a.S(6)+tw {
+		c.TextIn(ui.TSmall, label, ui.R(r.X+is+a.S(6), r.Y, tw, r.Height), 0, ui.ColWarn)
+		r.Width = is + a.S(6) + tw
+	} else {
+		r.Width = is
+	}
+	if c.MouseIn(r) {
+		c.Tip(id, note)
+	}
+}
+
+// firmwareUpdate tells whether this configurator knows newer firmware than
+// the connected device runs, with an explanation for a tooltip.
+func (a *App) firmwareUpdate() (newest, note string, ok bool) {
+	if !a.ready() {
+		return "", "", false
+	}
+	h := &a.snap.Hello
+	newest, ok = proto.FirmwareUpdate(Version, h.FwVersion.String(), h.ProtoVersion)
+	if !ok {
+		return newest, "", false
+	}
+	how := "To flash it, use Enter flashing mode in the menu (top right) and copy the .uf2 file to the RP2350 drive."
+	if !a.snap.Features().Has(proto.FeatBootloader) {
+		how = "To flash it, hold BOOT while plugging the device in and copy the .uf2 file to the RP2350 drive. " +
+			"Later updates can use Enter flashing mode in the menu."
+	}
+	note = fmt.Sprintf("Firmware update available: this device runs %s, the newest firmware for this configurator is %s "+
+		"(rp2350-gamepad-%s.uf2 from the same release). %s", h.FwVersion.String(), newest, newest, how)
+	if old, missing := a.snap.Features().Outdated(); old && len(missing) > 0 {
+		note += " Missing or limited until then: " + strings.Join(missing, ", ") + "."
+	}
+	return newest, note, true
+}

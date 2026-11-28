@@ -92,15 +92,23 @@ The configurator never decides what is valid.
   firmware newer than itself.
 - The configurator supports firmware from protocol `MinProtoVersion` up to
   `ProtoVersion` (`configurator/internal/proto/compat.go`). It reads and
-  writes everything in the layout of the firmware's own version, hides
-  features that firmware lacks (`FeaturesOf`), and drops them from
-  imported backups (`StripUnsupported`).
+  writes everything in the layout of the firmware's own version.
+- Each optional feature is listed in `featureTable`, with the protocol
+  version that added it and any later improvements. For older firmware,
+  the UI shows a missing feature greyed out, and a feature that exists in
+  an older form configurable as that firmware supports it. Both get a
+  warning sign explaining what needs newer firmware. Missing features are
+  dropped from imported backups (`StripUnsupported`).
+- The configurator treats the firmware of its own release as the newest
+  firmware (`NewestFirmware`), and announces an update when the device's
+  release version, or for development builds its protocol, is older.
 - Firmware newer than the configurator is identified from HELLO and then
   left alone. Nothing else is sent, no operation is accepted, and the
   message says which side to update. The same happens for firmware older
   than `MinProtoVersion`, or with an unknown data format version.
 - When you bump `GP_PROTO_VERSION`, describe the previous version's
-  differences in `compat.go` rather than raising `MinProtoVersion`. CI
+  differences in `compat.go` (`fieldCountOf`, `featureTable`, `releases`)
+  rather than raising `MinProtoVersion`. CI
   runs the configurator against the v1.0.0 simulator, built from its
   tag, to keep the oldest supported release working.
 

@@ -32,7 +32,8 @@ type MenuItem struct {
 	Icon     Icon
 	Danger   bool
 	Disabled bool
-	Divider  bool // draw a separator above this item
+	Divider  bool   // draw a separator above this item
+	Warn     string // if set: a warning triangle, explained on hover (also when disabled)
 }
 
 // Menu is a button that opens a list of actions; onPick receives the index.
@@ -61,6 +62,9 @@ func (c *Ctx) Menu(id ID, r rl.Rectangle, icon Icon, label string, items []MenuI
 	w := c.S(220)
 	for _, it := range items {
 		tw, _ := c.Measure(TBody, it.Label)
+		if it.Warn != "" {
+			tw += c.S(28)
+		}
 		w = max32(w, tw+c.S(56))
 	}
 	h := c.S(8)
@@ -107,6 +111,12 @@ func (c *Ctx) Menu(id ID, r rl.Rectangle, icon Icon, label string, items []MenuI
 					c.DrawIcon(it.Icon, ir.X+c.S(16), ir.Y+rowH/2, c.S(14), col)
 				}
 				c.TextIn(TBody, it.Label, R(ir.X+c.S(34), ir.Y, ir.Width, rowH), 0, col)
+				if it.Warn != "" {
+					c.DrawIcon(IconWarn, ir.X+ir.Width-c.S(18), ir.Y+rowH/2, c.S(15), ColWarn)
+					if c.MouseIn(ir) {
+						c.Tip(c.ID(id, "warn", i), it.Warn)
+					}
+				}
 				if ic {
 					c.popup, c.popupNext = 0, 0
 					if onPick != nil {

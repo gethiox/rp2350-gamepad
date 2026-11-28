@@ -66,7 +66,9 @@ type Snapshot struct {
 }
 
 // Features tells what the connected firmware supports.
-func (s Snapshot) Features() proto.Features { return proto.FeaturesOf(s.Hello.ProtoVersion) }
+func (s Snapshot) Features() proto.Features {
+	return proto.Features{Proto: s.Hello.ProtoVersion, Firmware: s.Hello.FwVersion.String()}
+}
 
 // OpKind identifies a user-triggered device operation.
 type OpKind int
@@ -660,17 +662,10 @@ func (m *Manager) handshake(c Candidate) (string, error) {
 	} else if h.ResetReason == proto.ResetWatchdog {
 		logbuf.Warnf("The device recovered from a hang or crash (watchdog reset).")
 	}
-	if h.ProtoVersion < proto.ProtoVersion {
-		f := proto.FeaturesOf(h.ProtoVersion)
-		var missing []string
-		if !f.Turbo {
-			missing = append(missing, "turbo")
-		}
-		if !f.Bootloader {
-			missing = append(missing, "flashing mode")
-		}
-		logbuf.Warnf("This firmware is older than the configurator (protocol %d, current %d). It works, but without: %s. "+
-			"Update the firmware to use them.", h.ProtoVersion, proto.ProtoVersion, strings.Join(missing, ", "))
+	if old, notes := (proto.Features{Proto: h.ProtoVersion}).Outdated(); old {
+		logbuf.Warnf("Outdated firmware %s (protocol %d; this configurator: %d). It can be configured, but these features "+
+			"are missing or limited: %s. Update the firmware to use them.", h.FwVersion, h.ProtoVersion, proto.ProtoVersion,
+			strings.Join(notes, ", "))
 	}
 	if h.Flags&proto.HelloStorageEmpty != 0 {
 		logbuf.Infof("No saved settings on the device yet - using defaults.")
@@ -946,7 +941,7 @@ func (m *Manager) runOp(op Op) (ConnState, *proto.Config, error) {
 		return Rebooting, nil, nil
 
 	case OpBootloader:
-		if !m.Snapshot().Features().Bootloader {
+		if !m.Snapshot().Features().Has(proto.FeatBootloader) {
 			fail("this firmware has no flashing mode yet; update it once with the BOOT button", nil)
 			return Ready, nil, nil
 		}

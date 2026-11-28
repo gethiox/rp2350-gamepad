@@ -32,9 +32,18 @@ Settings stored by v1.0.0 are kept when you update.
 #### Changed
 
 - **Works with older firmware.** This configurator also configures
-  devices with v1.0.0 firmware. Features that firmware lacks (turbo,
-  flashing mode) are hidden, and a backup that uses them is imported
-  without them.
+  devices with v1.0.0 firmware.
+  - Features that firmware lacks, such as turbo and flashing mode, are
+    still shown but greyed out, with a warning sign. Hovering it says
+    which firmware adds the feature.
+  - A feature that exists in an older form is configured the way that
+    firmware supports it, also marked with a warning sign.
+  - A backup that uses missing features is imported without them, with a
+    warning.
+- **Firmware update notice.** The configurator knows the firmware of its
+  own release. When a device runs older firmware, the top bar and the
+  Device card say that an update is available, and the tooltip explains
+  how to flash it.
 - **Detects newer firmware.** A device with firmware newer than the
   configurator is identified and left untouched: nothing is read from it
   or changed on it beyond identifying it, and the message says which

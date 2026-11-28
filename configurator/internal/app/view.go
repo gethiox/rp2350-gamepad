@@ -53,8 +53,10 @@ func (a *App) topBar(r rl.Rectangle) {
 			a.mgr.SelectPort(a.snap.Candidates[i].Port)
 		})
 	}
+	leftEnd := chip.X + chip.Width + a.S(10)
 	if a.snap.Simulator {
-		c.Badge(chip.X+chip.Width+a.S(10), cy-a.S(11), "SIMULATOR", ui.ColCal)
+		c.Badge(leftEnd, cy-a.S(11), "SIMULATOR", ui.ColCal)
+		leftEnd += c.BadgeWidth("SIMULATOR") + a.S(10)
 	}
 
 	// right side: menu, save, revert
@@ -100,7 +102,44 @@ func (a *App) topBar(r rl.Rectangle) {
 		if len(a.errs) > 0 {
 			label := plural(len(a.errs), "problem")
 			c.Badge(rx-c.BadgeWidth(label), cy-a.S(11), label, ui.ColBad)
+			rx -= c.BadgeWidth(label) + a.S(12)
 		}
+	}
+	a.firmwareUpdateChip(leftEnd, cy, rx)
+}
+
+// firmwareUpdateChip shows, between x and maxX, that newer firmware is
+// available, shortening the text (down to just the icon) when space is tight.
+func (a *App) firmwareUpdateChip(x, cy, maxX float32) {
+	newest, note, ok := a.firmwareUpdate()
+	if !ok {
+		return
+	}
+	c := a.ui
+	h, is := a.S(30), a.S(15)
+	avail := maxX - a.S(10) - x
+	label := ""
+	for _, l := range []string{"Firmware update available: " + newest, "Update firmware"} {
+		if tw, _ := c.Measure(ui.TSmall, l); tw+is+a.S(30) <= avail {
+			label = l
+			break
+		}
+	}
+	w := is + a.S(20)
+	if label != "" {
+		tw, _ := c.Measure(ui.TSmall, label)
+		w += tw + a.S(8)
+	} else if w > avail {
+		return
+	}
+	r := ui.R(x, cy-h/2, w, h)
+	c.RoundRect(r, h/2, ui.Fade(ui.ColWarn, 0.14))
+	c.DrawIcon(ui.IconWarn, r.X+a.S(10)+is/2, cy, is, ui.ColWarn)
+	if label != "" {
+		c.TextIn(ui.TSmall, label, ui.R(r.X+a.S(18)+is, r.Y, w, h), 0, ui.ColWarn)
+	}
+	if c.MouseIn(r) {
+		c.Tip(c.ID("fwupdate", "chip"), note)
 	}
 }
 
@@ -123,16 +162,17 @@ func (a *App) connSummary() (rl.Color, string) {
 func (a *App) mainMenu(r rl.Rectangle) {
 	c := a.ui
 	ready := a.ready() && !a.busy()
-	flashLabel := "Enter flashing mode…"
-	if a.ready() && !a.snap.Features().Bootloader {
-		flashLabel = "Enter flashing mode (needs newer firmware)"
+	flash := a.snap.Features().Status(proto.FeatBootloader)
+	flashWarn := ""
+	if a.ready() && flash.Outdated {
+		flashWarn = flash.Note
 	}
 	items := []ui.MenuItem{
 		{Label: "Export backup…", Icon: ui.IconSave, Disabled: !ready},
 		{Label: "Import backup…", Icon: ui.IconFolder, Disabled: !ready},
 		{Label: "Reset calibration…", Icon: ui.IconUndo, Disabled: !ready || a.calibrating(), Divider: true},
 		{Label: "Factory reset…", Icon: ui.IconWarn, Danger: true, Disabled: !ready},
-		{Label: flashLabel, Icon: ui.IconSave, Disabled: !ready || !a.snap.Features().Bootloader},
+		{Label: "Enter flashing mode…", Icon: ui.IconSave, Disabled: !ready || !flash.Available, Warn: flashWarn},
 		{Label: "Settings…", Icon: ui.IconGear, Divider: true},
 		{Label: "About", Icon: ui.IconInfo},
 	}

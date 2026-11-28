@@ -54,6 +54,7 @@ func (a *App) statusCard(x, y, w float32) float32 {
 	t := &s.Telemetry
 	h := a.S(36) + 5*a.S(22) + a.S(12)
 	warn := ""
+	newest, updNote, upd := a.firmwareUpdate()
 	switch {
 	case s.Hello.Flags&proto.HelloSafeMode != 0:
 		warn = "Safe mode: stored settings are not applied."
@@ -61,6 +62,9 @@ func (a *App) statusCard(x, y, w float32) float32 {
 		warn = "The computer is asleep - LEDs and inputs are paused."
 	case s.Hello.ResetReason == proto.ResetWatchdog:
 		warn = "Recovered from a crash or hang (watchdog)."
+	case upd:
+		warn = "Outdated firmware: " + newest + " is available. Features marked with a warning sign need it; " +
+			"hover them for details."
 	}
 	if warn != "" {
 		h += c.ParagraphHeight(ui.TSmall, warn, w-a.S(28)) + a.S(6)
@@ -84,7 +88,19 @@ func (a *App) statusCard(x, y, w float32) float32 {
 		}
 	}
 	up := time.Duration(t.UptimeMs) * time.Millisecond
-	yy += a.kv(ix, yy, iw, "Firmware", s.Hello.FwVersion.String(), ui.ColText)
+	fw, fwCol := s.Hello.FwVersion.String(), ui.ColText
+	if upd {
+		fwCol = ui.ColWarn
+	}
+	fwY := yy
+	yy += a.kv(ix, yy, iw, "Firmware", fw, fwCol)
+	if upd {
+		vw, _ := c.Measure(ui.TBody, c.Ellipsize(ui.TBody, fw, iw*0.62))
+		c.DrawIcon(ui.IconWarn, ix+iw-vw-a.S(13), fwY+a.S(8), a.S(15), ui.ColWarn)
+		if c.MouseIn(ui.R(ix, fwY-a.S(3), iw, a.S(22))) {
+			c.Tip(c.ID("fwupdate", "card"), updNote)
+		}
+	}
 	yy += a.kv(ix, yy, iw, "Board", s.Hello.Board.String(), ui.ColText)
 	yy += a.kv(ix, yy, iw, "Serial", serial, ui.ColText)
 	yy += a.kv(ix, yy, iw, "Running for", up.Truncate(time.Second).String(), ui.ColText)

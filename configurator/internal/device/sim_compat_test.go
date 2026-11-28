@@ -18,8 +18,11 @@ func TestSimProtocol1(t *testing.T) {
 	if s.Hello.ProtoVersion != 1 {
 		t.Fatalf("expected protocol 1 firmware, got %d", s.Hello.ProtoVersion)
 	}
-	if f := s.Features(); f.Turbo || f.Bootloader {
+	if f := s.Features(); f.Has(proto.FeatTurbo) || f.Has(proto.FeatBootloader) {
 		t.Fatalf("protocol 1 features: %+v", f)
+	}
+	if old, notes := s.Features().Outdated(); !old || len(notes) != 2 {
+		t.Fatalf("protocol 1 should be reported outdated: %v %v", old, notes)
 	}
 	if s.Limits.MaxButtons == 0 || s.Limits.Ranges[proto.FHidRate] == (proto.Range{}) {
 		t.Fatalf("limits not read: %+v", s.Limits)

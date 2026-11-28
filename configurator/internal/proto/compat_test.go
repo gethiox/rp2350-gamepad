@@ -49,11 +49,48 @@ func TestDecodeLimitsProtocol1(t *testing.T) {
 }
 
 func TestFeatures(t *testing.T) {
-	if f := FeaturesOf(1); f.Turbo || f.Bootloader {
-		t.Fatalf("protocol 1: %+v", f)
+	old := Features{Proto: 1, Firmware: "v1.0.0"}
+	for _, feat := range []Feature{FeatTurbo, FeatBootloader} {
+		st := old.Status(feat)
+		if st.Available || !st.Outdated || !strings.Contains(st.Note, "needs firmware v1.1.0 or newer. This device runs v1.0.0") {
+			t.Fatalf("protocol 1, feature %d: %+v", feat, st)
+		}
+		if st := FeaturesOf(ProtoVersion).Status(feat); !st.Available || st.Outdated || st.Note != "" {
+			t.Fatalf("current protocol, feature %d: %+v", feat, st)
+		}
 	}
-	if f := FeaturesOf(ProtoVersion); !f.Turbo || !f.Bootloader {
-		t.Fatalf("current protocol: %+v", f)
+	if o, notes := old.Outdated(); !o || strings.Join(notes, ", ") != "Turbo (missing), Flashing mode (missing)" {
+		t.Fatalf("outdated: %v %q", o, notes)
+	}
+	if o, notes := FeaturesOf(ProtoVersion).Outdated(); o || notes != nil {
+		t.Fatalf("current protocol reported outdated: %v", notes)
+	}
+	for v := uint16(MinProtoVersion); v <= ProtoVersion; v++ {
+		if strings.HasPrefix(Release(v), "protocol") {
+			t.Fatalf("protocol %d has no release name in releases", v)
+		}
+	}
+}
+
+// A feature that exists in older firmware, but was improved later.
+func TestFeatureImprovedLater(t *testing.T) {
+	f := featureInfo{name: "Widgets", since: 1, changes: []change{{2, "blue widgets"}, {3, "round widgets"}}}
+	st := statusOf(f, 1, "v1.0.0")
+	if !st.Available || !st.Outdated {
+		t.Fatalf("%+v", st)
+	}
+	for _, want := range []string{"older version of Widgets", "configured the way that firmware supports",
+		"blue widgets; round widgets"} {
+		if !strings.Contains(st.Note, want) {
+			t.Fatalf("note %q does not mention %q", st.Note, want)
+		}
+	}
+	if st := statusOf(f, 2, ""); !st.Outdated || !strings.Contains(st.Note, "adds: round widgets.") ||
+		!strings.Contains(st.Note, "this device (v1.1.0)") {
+		t.Fatalf("%+v", st)
+	}
+	if st := statusOf(f, 3, ""); st.Outdated || !st.Available {
+		t.Fatalf("%+v", st)
 	}
 }
 
@@ -116,5 +153,30 @@ func TestHelloFirmwareVersion(t *testing.T) {
 	p[32] = 0x01
 	if v := HelloFirmwareVersion(p); v != "" {
 		t.Fatalf("binary garbage: %q", v)
+	}
+}
+
+func TestFirmwareUpdate(t *testing.T) {
+	cases := []struct {
+		cfg, fw string
+		proto   uint16
+		newest  string
+		update  bool
+	}{
+		{"v1.1.0", "v1.1.0", 2, "v1.1.0", false},
+		{"v1.1.0", "v1.0.0", 1, "v1.1.0", true},
+		{"v1.1.1", "v1.1.0", 2, "v1.1.1", true},             // bug-fix release, same protocol
+		{"v1.1.0", "v1.2.0", 2, "v1.1.0", false},            // device is newer: not an update
+		{"v1.1.0", "v1.1.0-4-gabcdef0", 2, "v1.1.0", false}, // development build after v1.1.0
+		{"v1.1.1", "v1.1.0-4-gabcdef0-dirty", 2, "v1.1.1", true},
+		{"dev", "v1.0.0", 1, Release(ProtoVersion), true},   // development configurator: protocol decides
+		{"dev", "dc1179b", 2, Release(ProtoVersion), false}, // no versions to compare
+		{"v1.1.0-2-g1234567", "v1.1.0", 2, Release(ProtoVersion), false},
+	}
+	for _, c := range cases {
+		newest, update := FirmwareUpdate(c.cfg, c.fw, c.proto)
+		if newest != c.newest || update != c.update {
+			t.Errorf("FirmwareUpdate(%q, %q, %d) = %q, %v; want %q, %v", c.cfg, c.fw, c.proto, newest, update, c.newest, c.update)
+		}
 	}
 }
