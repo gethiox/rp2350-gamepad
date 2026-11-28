@@ -1,0 +1,13 @@
+# Text files use LF everywhere, including Windows checkouts: this overrides
+# core.autocrlf, so files are neither committed nor checked out with CRLF.
+* text=auto eol=lf
+
+# Binary files: never convert or diff as text.
+*.png binary
+*.jpg binary
+*.ico binary
+*.ttf binary
+*.otf binary
+*.uf2 binary
+*.bin binary
+*.elf binary
