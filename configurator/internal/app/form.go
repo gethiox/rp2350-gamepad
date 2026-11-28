@@ -412,15 +412,10 @@ func (a *App) firmwareUpdate() (newest, note string, ok bool) {
 	if !ok {
 		return newest, "", false
 	}
-	how := "To flash it, use Enter flashing mode in the menu (top right) and copy the .uf2 file to the RP2350 drive."
-	if !a.snap.Features().Has(proto.FeatBootloader) {
-		how = "To flash it, hold BOOT while plugging the device in and copy the .uf2 file to the RP2350 drive. " +
-			"Later updates can use Enter flashing mode in the menu."
-	}
-	note = fmt.Sprintf("Firmware update available: this device runs %s, the newest firmware for this configurator is %s "+
-		"(rp2350-gamepad-%s.uf2 from the same release). %s", h.FwVersion.String(), newest, newest, how)
+	note = fmt.Sprintf("Firmware update available: this device runs %s, the newest firmware for this configurator is %s.",
+		h.FwVersion.String(), newest)
 	if old, missing := a.snap.Features().Outdated(); old && len(missing) > 0 {
-		note += " Missing or limited until then: " + strings.Join(missing, ", ") + "."
+		note += " Missing or limited with the current firmware: " + strings.Join(missing, ", ") + "."
 	}
 	return newest, note, true
 }

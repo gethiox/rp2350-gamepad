@@ -42,8 +42,8 @@ Settings stored by v1.0.0 are kept when you update.
     warning.
 - **Firmware update notice.** The configurator knows the firmware of its
   own release. When a device runs older firmware, the top bar and the
-  Device card say that an update is available, and the tooltip explains
-  how to flash it.
+  Device card say that an update is available, and the tooltip lists what
+  the current firmware lacks.
 - **Detects newer firmware.** A device with firmware newer than the
   configurator is identified and left untouched: nothing is read from it
   or changed on it beyond identifying it, and the message says which
