@@ -71,3 +71,14 @@ bool gp_debounce_update(gp_debounce_t* d, bool raw, uint32_t now, uint32_t debou
 	}
 	return d->state;
 }
+
+uint32_t gp_turbo_period_us(uint8_t rate) {
+	return rate ? 10000000u / rate : 0;
+}
+
+bool gp_turbo_output(uint32_t held_us, uint8_t rate, uint8_t duty) {
+	uint32_t period = gp_turbo_period_us(rate);
+	if (!period)
+		return true;
+	return held_us % period < period / 100u * duty;
+}

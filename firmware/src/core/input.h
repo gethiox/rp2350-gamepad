@@ -36,4 +36,10 @@ typedef struct {
 void gp_debounce_init(gp_debounce_t* d, uint32_t now, uint32_t debounce_us);
 bool gp_debounce_update(gp_debounce_t* d, bool raw, uint32_t now, uint32_t debounce_us);
 
+// Turbo: while a button is held, its output alternates between pressed and
+// released. Each period starts pressed, the first one at the moment of the
+// press, so turbo adds no latency. rate is in 0.1 Hz, duty in percent.
+uint32_t gp_turbo_period_us(uint8_t rate);
+bool	 gp_turbo_output(uint32_t held_us, uint8_t rate, uint8_t duty);
+
 #endif

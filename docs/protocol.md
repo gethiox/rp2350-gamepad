@@ -68,6 +68,9 @@ The configurator never decides what is valid.
      and `-Wpadded` help.
    - Bump `GP_CONFIG_VERSION` / `GP_CAL_VERSION` if a stored structure
      changes, and `GP_PROTO_VERSION` if commands or payloads change.
+     Giving a meaning to reserved bytes needs no format bump when 0 keeps
+     the old behaviour (as the button turbo fields do), but it still needs
+     a protocol bump when field IDs or limits change.
 2. If a stored structure changed, add a migration from the previous
    version in `storage.c` (`gp_storage_load`). Otherwise users lose
    their settings when they update, and get defaults instead.

@@ -91,11 +91,12 @@ type AxisCfg struct {
 }
 
 type ButtonCfg struct {
-	Pin      uint8   `json:"pin"`
-	Flags    uint8   `json:"-"`
-	Reserved uint16  `json:"-"`
-	Color    Color   `json:"color"`
-	LedMask  LedMask `json:"led_mask"`
+	Pin       uint8   `json:"pin"`
+	Flags     uint8   `json:"flags"`
+	TurboRate uint8   `json:"turbo_rate"` // 0.1 Hz
+	TurboDuty uint8   `json:"turbo_duty"` // percent
+	Color     Color   `json:"color"`
+	LedMask   LedMask `json:"led_mask"`
 }
 
 type GroupCfg struct {

@@ -14,7 +14,7 @@ const (
 	StrLen                = 32
 	AdcMax                = 4095
 	PinNone               = 255
-	ProtoVersion          = 1
+	ProtoVersion          = 2
 	ConfigMagic           = 1128747090
 	ConfigVersion         = 1
 	CalMagic              = 1094930514
@@ -41,6 +41,12 @@ const (
 	LedFxGlow             = 0
 	LedFxBar              = 1
 	LedFxDot              = 2
+	BtnTurbo              = 1
+	TurboRateMin          = 5
+	TurboRateMax          = 250
+	TurboDutyMin          = 5
+	TurboDutyMax          = 95
+	TurboMinReports       = 2
 	SmoothSimple          = 0
 	SmoothLinear          = 1
 	SmoothTriangle        = 2
@@ -134,7 +140,9 @@ const (
 	FCalGroup             = 45
 	FLedCount             = 46
 	FAxisLedEffect        = 47
-	FCount                = 48
+	FButtonTurboRate      = 48
+	FButtonTurboDuty      = 49
+	FCount                = 50
 	MaxErrors             = 16
 	ErrorMsgLen           = 60
 	StateCalibrating      = 1
@@ -194,6 +202,12 @@ var cConstants = map[string]int64{
 	"GP_LED_FX_GLOW":             LedFxGlow,
 	"GP_LED_FX_BAR":              LedFxBar,
 	"GP_LED_FX_DOT":              LedFxDot,
+	"GP_BTN_TURBO":               BtnTurbo,
+	"GP_TURBO_RATE_MIN":          TurboRateMin,
+	"GP_TURBO_RATE_MAX":          TurboRateMax,
+	"GP_TURBO_DUTY_MIN":          TurboDutyMin,
+	"GP_TURBO_DUTY_MAX":          TurboDutyMax,
+	"GP_TURBO_MIN_REPORTS":       TurboMinReports,
 	"GP_SMOOTH_SIMPLE":           SmoothSimple,
 	"GP_SMOOTH_LINEAR":           SmoothLinear,
 	"GP_SMOOTH_TRIANGLE":         SmoothTriangle,
@@ -287,6 +301,8 @@ var cConstants = map[string]int64{
 	"GP_F_CAL_GROUP":             FCalGroup,
 	"GP_F_LED_COUNT":             FLedCount,
 	"GP_F_AXIS_LED_EFFECT":       FAxisLedEffect,
+	"GP_F_BUTTON_TURBO_RATE":     FButtonTurboRate,
+	"GP_F_BUTTON_TURBO_DUTY":     FButtonTurboDuty,
 	"GP_F_COUNT":                 FCount,
 	"GP_MAX_ERRORS":              MaxErrors,
 	"GP_ERROR_MSG_LEN":           ErrorMsgLen,

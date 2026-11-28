@@ -13,7 +13,7 @@ import (
 // SetDemo schedules developer actions (used to produce documentation
 // screenshots against the simulator): comma separated list of
 // nav:<section>, log, dialog:<settings|import|about|reset>, edit, sticks,
-// calibrate, menu, color, pins.
+// calibrate, menu, color, pins, chain, ledpop, logsel, turbo.
 func (a *App) SetDemo(spec string) {
 	if spec != "" {
 		a.demoSteps = strings.Split(spec, ",")
@@ -109,6 +109,9 @@ func (a *App) runDemo() {
 		model.RemapLedMasks(d, old)
 		d.Axes[0].LedEffect, d.Axes[0].LedMask = proto.LedFxDot, proto.LedMaskOf(0b11110)
 		d.Axes[1].LedEffect, d.Axes[1].LedMask = proto.LedFxBar, proto.LedMaskOf(0b11110)
+	case step == "turbo":
+		d.Buttons[2].Flags, d.Buttons[2].TurboRate, d.Buttons[2].TurboDuty = proto.BtnTurbo, 150, 40
+		d.Buttons[3].Flags, d.Buttons[3].TurboRate, d.Buttons[3].TurboDuty = proto.BtnTurbo, 250, 10 // too short -> error
 	case step == "ledpop":
 		c.OpenPopup(c.ID(c.ID("btn", 0), "leds"))
 	case step == "logsel":

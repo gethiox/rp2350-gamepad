@@ -546,7 +546,7 @@ func (a *App) sectionButtons(x, y, w float32) float32 {
 		return y - y0 + a.emptyNote(x, y, w, "No buttons enabled.")
 	}
 	cols, cw := a.grid(w, a.S(214))
-	ch := a.S(88)
+	ch := a.S(126)
 	gap := a.S(10)
 	for i := 0; i < n && i < proto.MaxButtons; i++ {
 		a.buttonCard(i, x+float32(i%cols)*(cw+gap), y+float32(i/cols)*(ch+gap), cw, ch)
@@ -587,12 +587,106 @@ func (a *App) buttonCard(i int, x, y, w, h float32) {
 	a.mark(c.ID(id, "lm"), ix+iw-sw-a.S(10), yy+rowH/2, bt.LedMask != bb.LedMask || bt.Color != bb.Color, "", func() {
 		bt.LedMask, bt.Color = bb.LedMask, bb.Color
 	})
-	if e := a.firstErr(i, proto.FButtonPin, proto.FButtonLedMask, proto.FButtonFlags, proto.FButtonColor); e != "" {
+	yy += rowH + a.S(8)
+
+	a.turboRow(i, ix, yy, iw)
+
+	if e := a.firstErr(i, proto.FButtonPin, proto.FButtonLedMask, proto.FButtonFlags, proto.FButtonColor,
+		proto.FButtonTurboRate, proto.FButtonTurboDuty); e != "" {
 		c.RoundRectLine(r, a.S(ui.RadiusBox), 1, ui.Fade(ui.ColBad, 0.7))
 		if c.MouseIn(r) {
 			c.Tip(c.ID(id, "err"), e)
 		}
 	}
+}
+
+// turboRow draws a button's turbo switch with its frequency and duty cycle.
+func (a *App) turboRow(i int, ix, yy, iw float32) {
+	c := a.ui
+	d, b := &a.ed.Draft, a.baseView()
+	bt, bb := &d.Buttons[i], &b.Buttons[i]
+	id := c.ID("btn", i, "turbo")
+	rowH := a.S(ui.RowH)
+	lim := &a.snap.Limits
+
+	// "Turbo" label in the LEDs label column when the card is wide enough for it
+	sw, lw, gap := a.S(36), a.S(40), a.S(6)
+	fx := ix
+	if iw-lw-sw-a.S(8) >= 2*a.S(78)+gap {
+		c.TextIn(ui.TSmall, "Turbo", ui.R(ix, yy, lw, rowH), 0, ui.ColTextDim)
+		fx += lw
+	}
+	on := bt.Flags&proto.BtnTurbo != 0
+	srect := ui.R(fx, yy, sw, rowH)
+	if c.Switch(c.ID(id, "sw"), srect, &on, st(on != (bb.Flags&proto.BtnTurbo != 0), a.errFor(proto.FButtonFlags, i))) {
+		if on {
+			bt.Flags |= proto.BtnTurbo
+			if bt.TurboRate == 0 { // never set (configuration from before turbo existed)
+				bt.TurboRate = 100
+			}
+			if bt.TurboDuty == 0 {
+				bt.TurboDuty = 50
+			}
+		} else {
+			bt.Flags &^= proto.BtnTurbo
+		}
+	}
+	if c.MouseIn(srect) {
+		c.Tip(c.ID(id, "tip"), "Turbo: while held, the button is pressed and released repeatedly. "+
+			"Set how many presses per second (Hz) and how much of each press cycle it stays pressed (duty cycle). "+
+			"LEDs blink along with it.")
+	}
+	mod := bt.Flags != bb.Flags || (on && (bt.TurboRate != bb.TurboRate || bt.TurboDuty != bb.TurboDuty))
+	saved := "off"
+	if bb.Flags&proto.BtnTurbo != 0 {
+		saved = turboText(bb.TurboRate, bb.TurboDuty)
+	}
+	a.mark(c.ID(id, "m"), fx-a.S(10), yy+rowH/2, mod, saved, func() {
+		bt.Flags, bt.TurboRate, bt.TurboDuty = bb.Flags, bb.TurboRate, bb.TurboDuty
+	})
+
+	x := fx + sw + a.S(8)
+	avail := ix + iw - x
+	if !on {
+		if fx == ix { // no label column: name the switch next to it
+			c.TextIn(ui.TSmall, "Turbo", ui.R(x, yy, avail, rowH), 0, ui.ColTextDim)
+		}
+		return
+	}
+	fw := min((avail-gap)/2, a.S(110))
+	x = ix + iw - 2*fw - gap // right-aligned like the other controls
+	rmin, rmax := rangeOf(lim, proto.FButtonTurboRate)
+	dmin, dmax := rangeOf(lim, proto.FButtonTurboDuty)
+	if rmax == 0 {
+		rmin, rmax, dmin, dmax = proto.TurboRateMin, proto.TurboRateMax, proto.TurboDutyMin, proto.TurboDutyMax
+	}
+	rr, dr := ui.R(x, yy, fw, rowH), ui.R(x+fw+gap, yy, fw, rowH)
+	rate := int(bt.TurboRate)
+	if c.NumberField(c.ID(id, "rate"), rr, &rate, rmin, rmax, 5, 1, "Hz",
+		st(bt.TurboRate != bb.TurboRate, a.errFor(proto.FButtonTurboRate, i))) {
+		bt.TurboRate = uint8(rate)
+	}
+	numU8(c, c.ID(id, "duty"), dr, &bt.TurboDuty, bb.TurboDuty, dmin, dmax, 5, "%", a.errFor(proto.FButtonTurboDuty, i))
+	if c.MouseIn(rr) && !c.Editing() {
+		c.Tip(c.ID(id, "rtip"), "Turbo frequency: presses per second")
+	}
+	if c.MouseIn(dr) && !c.Editing() {
+		c.Tip(c.ID(id, "dtip"), turboDutyTip(bt.TurboRate, bt.TurboDuty))
+	}
+}
+
+func turboText(rate, duty uint8) string {
+	return fmt.Sprintf("%.1f Hz, %d %%", float64(rate)/10, duty)
+}
+
+// turboDutyTip explains the duty cycle in milliseconds for the current rate.
+func turboDutyTip(rate, duty uint8) string {
+	if rate == 0 {
+		return "Duty cycle: how much of each press cycle the button stays pressed"
+	}
+	period := 10000.0 / float64(rate) // ms
+	on := period * float64(duty) / 100
+	return fmt.Sprintf("Duty cycle: pressed %.1f ms, released %.1f ms of every %.1f ms", on, period-on, period)
 }
 
 // ====================================================================== LEDs

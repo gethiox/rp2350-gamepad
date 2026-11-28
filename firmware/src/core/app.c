@@ -331,9 +331,14 @@ static void poll_inputs(void) {
 
 	uint32_t db = (uint32_t)cfg.debounce_ms * 1000u;
 	buttons[0] = buttons[1] = 0;
-	for (int i = 0; i < cfg.num_buttons; i++)
-		if (gp_debounce_update(&btn_db[i], hal_button_pressed(cfg.buttons[i].pin), now_us, db))
+	for (int i = 0; i < cfg.num_buttons; i++) {
+		const gp_button_cfg_t* b = &cfg.buttons[i];
+		bool pressed = gp_debounce_update(&btn_db[i], hal_button_pressed(b->pin), now_us, db);
+		if (pressed && (b->flags & GP_BTN_TURBO)) // the host, LEDs and telemetry all see the turbo output
+			pressed = gp_turbo_output(now_us - btn_db[i].last_change, b->turbo_rate, b->turbo_duty);
+		if (pressed)
 			buttons[i / 32] |= 1u << (i % 32);
+	}
 	if (cfg.cal_pin != GP_PIN_NONE)
 		gp_debounce_update(&cal_db, hal_button_pressed(cfg.cal_pin), now_us, db);
 

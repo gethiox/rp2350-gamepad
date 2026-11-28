@@ -19,7 +19,8 @@
     "gp_button_cfg_t": {"size": 16, "fields": [
       {"name": "pin", "offset": 0, "size": 1},
       {"name": "flags", "offset": 1, "size": 1},
-      {"name": "reserved", "offset": 2, "size": 2},
+      {"name": "turbo_rate", "offset": 2, "size": 1},
+      {"name": "turbo_duty", "offset": 3, "size": 1},
       {"name": "color", "offset": 4, "size": 4},
       {"name": "led_mask", "offset": 8, "size": 8}
     ]},
@@ -116,7 +117,7 @@
       {"name": "min", "offset": 0, "size": 2},
       {"name": "max", "offset": 2, "size": 2}
     ]},
-    "gp_limits_t": {"size": 252, "fields": [
+    "gp_limits_t": {"size": 260, "fields": [
       {"name": "max_axes", "offset": 0, "size": 1},
       {"name": "max_buttons", "offset": 1, "size": 1},
       {"name": "max_leds", "offset": 2, "size": 1},
@@ -137,7 +138,7 @@
       {"name": "adc_pins", "offset": 32, "size": 8},
       {"name": "cal_pins", "offset": 40, "size": 8},
       {"name": "hid_usages", "offset": 48, "size": 12},
-      {"name": "ranges", "offset": 60, "size": 192}
+      {"name": "ranges", "offset": 60, "size": 200}
     ]},
     "gp_error_t": {"size": 64, "fields": [
       {"name": "field", "offset": 0, "size": 1},
@@ -188,7 +189,7 @@
     "GP_STR_LEN": 32,
     "GP_ADC_MAX": 4095,
     "GP_PIN_NONE": 255,
-    "GP_PROTO_VERSION": 1,
+    "GP_PROTO_VERSION": 2,
     "GP_CONFIG_MAGIC": 1128747090,
     "GP_CONFIG_VERSION": 1,
     "GP_CAL_MAGIC": 1094930514,
@@ -215,6 +216,12 @@
     "GP_LED_FX_GLOW": 0,
     "GP_LED_FX_BAR": 1,
     "GP_LED_FX_DOT": 2,
+    "GP_BTN_TURBO": 1,
+    "GP_TURBO_RATE_MIN": 5,
+    "GP_TURBO_RATE_MAX": 250,
+    "GP_TURBO_DUTY_MIN": 5,
+    "GP_TURBO_DUTY_MAX": 95,
+    "GP_TURBO_MIN_REPORTS": 2,
     "GP_SMOOTH_SIMPLE": 0,
     "GP_SMOOTH_LINEAR": 1,
     "GP_SMOOTH_TRIANGLE": 2,
@@ -308,7 +315,9 @@
     "GP_F_CAL_GROUP": 45,
     "GP_F_LED_COUNT": 46,
     "GP_F_AXIS_LED_EFFECT": 47,
-    "GP_F_COUNT": 48,
+    "GP_F_BUTTON_TURBO_RATE": 48,
+    "GP_F_BUTTON_TURBO_DUTY": 49,
+    "GP_F_COUNT": 50,
     "GP_MAX_ERRORS": 16,
     "GP_ERROR_MSG_LEN": 60,
     "GP_STATE_CALIBRATING": 1,

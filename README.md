@@ -88,6 +88,14 @@ Bar and Dot run along each LED pin's chain on its own. A single selected
 LED on another pin glows as a classic indicator, so one axis can drive a
 4-LED bar and a separate indicator LED at the same time.
 
+Any button can be set to **turbo**: while you hold it, it is pressed and
+released repeatedly, at 0.5-25 presses per second with a duty cycle of
+5-95 % (how much of each cycle it stays pressed). The first press goes
+out immediately and its LEDs blink along with it. Every press and release
+has to last at least two USB reports, so very short ones need a lower
+frequency, a duty cycle nearer 50 % or a higher report rate; the
+configurator tells you which.
+
 ## Using the configurator
 
 - **Amber dot or outline:** a change that is not saved yet. Hover the dot

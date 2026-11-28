@@ -19,6 +19,7 @@
 #include "hal.h"
 #include "hal_host.h"
 #include "hid.h"
+#include "input.h"
 #include "leds.h"
 #include "storage.h"
 
@@ -227,6 +228,15 @@ static void m_color_reserved(gp_config_t* c) { c->buttons[0].color.reserved = 1;
 static void m_header(gp_config_t* c) { c->version = 99; }
 static void m_btn_no_pin(gp_config_t* c) { c->num_buttons = 9; } // button 9 has no pin by default
 static void m_axis_flags(gp_config_t* c) { c->axes[0].flags = 0x80; }
+static void m_btn_flags(gp_config_t* c) { c->buttons[0].flags = 0x80; }
+static void m_turbo_rate(gp_config_t* c) { c->buttons[0].flags = GP_BTN_TURBO; c->buttons[0].turbo_rate = 0; }
+static void m_turbo_duty(gp_config_t* c) { c->buttons[0].flags = GP_BTN_TURBO; c->buttons[0].turbo_duty = 99; }
+static void m_turbo_off_bad(gp_config_t* c) { c->buttons[0].turbo_rate = 251; } // checked even while off
+static void m_turbo_short(gp_config_t* c) { // 25 Hz at 10 %: 4 ms press < 2 reports at 250 Hz
+	c->buttons[0].flags		 = GP_BTN_TURBO;
+	c->buttons[0].turbo_rate = 250;
+	c->buttons[0].turbo_duty = 10;
+}
 
 static void test_config_invalid(void) {
 	struct {
@@ -244,6 +254,8 @@ static void test_config_invalid(void) {
 		{ m_sliders, GP_F_AXIS_USAGE }, { m_group_same, GP_F_GROUP_AXES }, { m_group_overlap, GP_F_GROUP_AXES },
 		{ m_group_disabled_axis, GP_F_GROUP_AXES }, { m_reserved, GP_F_HEADER }, { m_color_reserved, GP_F_BUTTON_COLOR },
 		{ m_header, GP_F_HEADER }, { m_btn_no_pin, GP_F_BUTTON_PIN }, { m_axis_flags, GP_F_AXIS_FLAGS },
+		{ m_btn_flags, GP_F_BUTTON_FLAGS }, { m_turbo_rate, GP_F_BUTTON_TURBO_RATE }, { m_turbo_duty, GP_F_BUTTON_TURBO_DUTY },
+		{ m_turbo_off_bad, GP_F_BUTTON_TURBO_RATE }, { m_turbo_short, GP_F_BUTTON_TURBO_DUTY },
 	};
 	gp_limits_t l = limits_a();
 	for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
@@ -764,6 +776,31 @@ static void test_led_effects(void) {
 	}
 }
 
+static void test_turbo(void) {
+	// 10 Hz, 50 %: pressed for the first 50 ms of every 100 ms, starting at the press
+	CHECK(gp_turbo_period_us(100) == 100000);
+	CHECK(gp_turbo_output(0, 100, 50) && gp_turbo_output(49999, 100, 50));
+	CHECK(!gp_turbo_output(50000, 100, 50) && !gp_turbo_output(99999, 100, 50));
+	CHECK(gp_turbo_output(100000, 100, 50) && gp_turbo_output(1234500, 100, 50));
+	// 25 Hz, 25 %: 10 ms of every 40 ms; 0.5 Hz, 95 %
+	CHECK(gp_turbo_output(9999, 250, 25) && !gp_turbo_output(10000, 250, 25) && gp_turbo_output(40000, 250, 25));
+	CHECK(gp_turbo_output(1899999, 5, 95) && !gp_turbo_output(1900000, 5, 95));
+
+	// validation: unset values are fine while off, the fastest valid settings pass
+	gp_config_t		c;
+	gp_error_list_t e;
+	gp_limits_t		l = limits_a();
+	gp_config_defaults(&c);
+	c.buttons[0].turbo_rate = c.buttons[0].turbo_duty = 0;
+	c.buttons[1].flags		= GP_BTN_TURBO;
+	c.buttons[1].turbo_rate = GP_TURBO_RATE_MAX;
+	c.buttons[1].turbo_duty = 20; // 8 ms press = 2 reports at 250 Hz
+	CHECK(gp_config_validate(&c, &l, &e) == 0);
+	c.hid_rate_hz = 100; // now 2 reports take 20 ms
+	CHECK(gp_config_validate(&c, &l, &e) > 0 && has_error(&e, GP_F_BUTTON_TURBO_DUTY));
+	CHECK(e.count == 1 && strstr(e.errors[0].message, "Button 2: turbo press lasts 8.0 ms") != NULL);
+}
+
 static void test_hid(void) {
 	gp_config_t c;
 	gp_config_defaults(&c);
@@ -890,6 +927,7 @@ static void test_app_fresh_and_write(void) {
 	// valid config -> stored, reboot, read back identical
 	gp_config_defaults(&c);
 	c.usb_pid = 0x1234;
+	memset(c.usb_product, 0, GP_STR_LEN); // bytes after the NUL must be zero
 	strcpy(c.usb_product, "test stick");
 	c.axes[2].flags = GP_AXIS_LINEAR;
 	r				= cmd(GP_CMD_WRITE_CONFIG, &c, sizeof(c));
@@ -1037,6 +1075,50 @@ static void test_led_chains(void) {
 	hal_host_erase_flash();
 }
 
+static void test_app_turbo(void) {
+	hal_host_erase_flash();
+	boot(false);
+	gp_config_t c = read_config();
+	c.brightness  = 1000;
+	c.led_flags	  = 0;
+	c.debounce_ms = 5;
+	c.buttons[0].flags		= GP_BTN_TURBO;
+	c.buttons[0].turbo_rate = 200; // 20 Hz, 30 %: 15 ms pressed, 35 ms released
+	c.buttons[0].turbo_duty = 30;
+	CHECK(cmd(GP_CMD_WRITE_CONFIG, &c, sizeof(c))->data[0] == GP_STATUS_OK);
+	boot(false);
+	int		 led = __builtin_ctz(c.buttons[0].led_mask[0]);
+	uint8_t	 pin = c.buttons[1].pin;
+	uint32_t t0	 = hal_host.time_us;
+	hal_host.pin_low[c.buttons[0].pin] = hal_host.pin_low[pin] = true;
+	advance(5000); // one USB report interval
+	CHECK(hal_host.last_report[0] & 0x01); // pressed straight away
+	int on = 0, off = 0, edges = 0, led_on = 0, led_off = 0;
+	bool prev = true;
+	while (hal_host.time_us - t0 < 500000) { // 10 turbo periods
+		advance(1000);
+		bool now = hal_host.last_report[0] & 0x01;
+		CHECK(hal_host.last_report[0] & 0x02); // a plain button stays pressed
+		now ? on++ : off++;
+		edges += now != prev;
+		prev = now;
+		hal_host.led_rgb[led][2] ? led_on++ : led_off++;
+	}
+	if (edges != 19 && edges != 20) // 10 presses, 10 releases
+		fprintf(stderr, "    edges %d on %d off %d\n", edges, on, off);
+	CHECK(edges == 19 || edges == 20);
+	CHECK(on > 120 && on < 180 && off > 320 && off < 380);
+	CHECK(led_on > 100 && led_off > 300); // the LED blinks along
+	// release: stays released, no further presses
+	hal_host.pin_low[c.buttons[0].pin] = hal_host.pin_low[pin] = false;
+	advance(20000);
+	for (int i = 0; i < 100; i++) {
+		advance(1000);
+		CHECK(!(hal_host.last_report[0] & 0x03));
+	}
+	hal_host_erase_flash();
+}
+
 static void test_app_preview_and_sleep(void) {
 	hal_host_erase_flash();
 	boot(false);
@@ -1172,11 +1254,13 @@ int main(void) {
 	RUN(test_led_effects);
 	RUN(test_led_effect_per_pin);
 	RUN(test_led_chains);
+	RUN(test_turbo);
 	RUN(test_hid);
 	RUN(test_app_fresh_and_write);
 	RUN(test_app_corrupt_stored_config);
 	RUN(test_app_calibration_flow);
 	RUN(test_app_safe_mode);
+	RUN(test_app_turbo);
 	RUN(test_app_preview_and_sleep);
 	RUN(test_app_hid_rate_and_factory_reset);
 	RUN(test_app_button_reset_hold);
