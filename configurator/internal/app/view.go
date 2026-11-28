@@ -123,12 +123,16 @@ func (a *App) connSummary() (rl.Color, string) {
 func (a *App) mainMenu(r rl.Rectangle) {
 	c := a.ui
 	ready := a.ready() && !a.busy()
+	flashLabel := "Enter flashing mode…"
+	if a.ready() && !a.snap.Features().Bootloader {
+		flashLabel = "Enter flashing mode (needs newer firmware)"
+	}
 	items := []ui.MenuItem{
 		{Label: "Export backup…", Icon: ui.IconSave, Disabled: !ready},
 		{Label: "Import backup…", Icon: ui.IconFolder, Disabled: !ready},
 		{Label: "Reset calibration…", Icon: ui.IconUndo, Disabled: !ready || a.calibrating(), Divider: true},
 		{Label: "Factory reset…", Icon: ui.IconWarn, Danger: true, Disabled: !ready},
-		{Label: "Enter flashing mode…", Icon: ui.IconSave, Disabled: !ready},
+		{Label: flashLabel, Icon: ui.IconSave, Disabled: !ready || !a.snap.Features().Bootloader},
 		{Label: "Settings…", Icon: ui.IconGear, Divider: true},
 		{Label: "About", Icon: ui.IconInfo},
 	}

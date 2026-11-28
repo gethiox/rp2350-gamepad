@@ -1,6 +1,53 @@
 # Changelog
 
-## Unreleased - first public release
+## v1.1.0
+
+Settings stored by v1.0.0 are kept when you update.
+
+### Firmware
+
+#### Added
+
+- **Turbo** for any button: autofire while held, with its own frequency
+  (0.5-25 Hz) and duty cycle (5-95 %). It starts with a press, so it adds
+  no delay, and the button's LEDs blink with it.
+- **Flashing mode on command:** the device can restart into its USB
+  bootloader (the `RP2350` drive) without the BOOT button.
+
+#### Changed
+
+- **Default USB names** are now "RP2350" (manufacturer) and "RP2350
+  Gamepad" (product). A device keeps the names it has saved until you
+  change them or reset it to defaults.
+
+### Configurator
+
+#### Added
+
+- **Turbo controls** on every button card: a switch, frequency and duty
+  cycle, with the press and release times shown on hover.
+- **Enter flashing mode** in the menu restarts the device as the `RP2350`
+  drive for a firmware update, so the BOOT button is not needed.
+
+#### Changed
+
+- **Works with older firmware.** This configurator also configures
+  devices with v1.0.0 firmware. Features that firmware lacks (turbo,
+  flashing mode) are hidden, and a backup that uses them is imported
+  without them.
+- **Detects newer firmware.** A device with firmware newer than the
+  configurator is identified and left untouched: nothing is read from it
+  or changed on it beyond identifying it, and the message says which
+  side to update.
+
+### Build
+
+- **Faster firmware builds.** `scripts/build-firmware.sh` builds picotool
+  and pioasm once and keeps them in `.cache/`. Later builds take a few
+  seconds, with byte-identical output. picotool is pinned to a verified
+  commit like the SDK and toolchain.
+
+## v1.0.0 - first public release
 
 The project was renamed from *stick-extension-v2* to **rp2350-gamepad**.
 Settings stored by earlier development builds are not carried over: after
@@ -41,11 +88,6 @@ flashing, the device starts with defaults and needs to be calibrated once.
   loop.
 - **Axis LED effects:** Glow, Bar (level meter) and Dot (moving point),
   applied per LED chain; a single selected LED glows as an indicator.
-- **Turbo** for any button: autofire while held, with its own frequency
-  (0.5-25 Hz) and duty cycle (5-95 %). It starts with a press, so it adds
-  no delay, and the button's LEDs blink with it.
-- **Flashing mode on command:** the device can restart into its USB
-  bootloader (the `RP2350` drive) without the BOOT button.
 - **Recovery image** `reset-settings.uf2`, which erases the settings
   without reflashing.
 - **Reproducible builds**, with versioning from git tags.
@@ -78,13 +120,9 @@ The configurator was rewritten, with its own UI toolkit replacing raygui.
 - **Connecting to other firmware:** a device that answers in another
   protocol (for example older firmware) is reported once as incompatible
   instead of being retried in a loop.
-- **Enter flashing mode** in the menu restarts the device as the `RP2350`
-  drive for a firmware update, so the BOOT button is not needed.
 - **Log:** monospace, scrollable, with mouse selection and copy. The
   status bar sits on top of the log and moves with it.
 - **Frame rate setting** for high refresh rate displays.
-- **Turbo controls** on every button card: a switch, frequency and duty
-  cycle, with the press and release times shown on hover.
 - **Clear edit state.**
   - Unsaved changes are marked per field and can be undone individually.
   - Device-reported errors are shown on the affected fields.

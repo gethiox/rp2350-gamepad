@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io"
 	"sort"
+	"strings"
 	"sync"
 	"time"
 
@@ -63,6 +64,9 @@ type Snapshot struct {
 	Timeouts  int
 	CRCErrors int
 }
+
+// Features tells what the connected firmware supports.
+func (s Snapshot) Features() proto.Features { return proto.FeaturesOf(s.Hello.ProtoVersion) }
 
 // OpKind identifies a user-triggered device operation.
 type OpKind int
@@ -221,6 +225,12 @@ func (m *Manager) SetPreview(cfg *proto.Config) {
 // Do queues an operation; its Result arrives on Results().
 func (m *Manager) Do(op Op) {
 	m.mu.Lock()
+	if m.snap.State == Incompatible {
+		m.mu.Unlock()
+		// never queue it for whatever device connects next
+		m.report(Result{Kind: op.Kind, OK: false, Message: "the connected device is not compatible"})
+		return
+	}
 	m.ops = append(m.ops, op)
 	m.mu.Unlock()
 	m.poke()
@@ -391,6 +401,7 @@ func (m *Manager) run() {
 			m.badPorts[pick.Port] = true
 			m.closeTransport()
 			m.update(func(s *Snapshot) { s.State = Incompatible; s.Incompatible = reason; s.Busy = "" })
+			m.failPendingOps("the connected device is not compatible")
 			continue
 		}
 
@@ -532,22 +543,32 @@ func (m *Manager) transact(cmd byte, payload []byte, timeout time.Duration) ([]b
 // read issues a command and decodes a status + struct response, retrying
 // a couple of times (a response may be lost if the USB buffer was full).
 func (m *Manager) read(cmd byte, v any) error {
+	p, err := m.readRaw(cmd)
+	if err != nil {
+		return err
+	}
+	return proto.Decode(p, v)
+}
+
+// readRaw sends a request without payload (retried) and returns the
+// response payload after the OK status byte.
+func (m *Manager) readRaw(cmd byte) ([]byte, error) {
 	var lastErr error
 	for attempt := 0; attempt < 3; attempt++ {
 		p, err := m.transact(cmd, nil, 500*time.Millisecond)
 		if err != nil {
 			lastErr = err
 			if errors.Is(err, errDisconnected) {
-				return err
+				return nil, err
 			}
 			continue
 		}
 		if p[0] != proto.StatusOk {
-			return fmt.Errorf("device returned %s", statusText(p[0]))
+			return nil, fmt.Errorf("device returned %s", statusText(p[0]))
 		}
-		return proto.Decode(p[1:], v)
+		return p[1:], nil
 	}
-	return lastErr
+	return nil, lastErr
 }
 
 func statusText(s byte) string {
@@ -588,10 +609,11 @@ func (m *Manager) handshake(c Candidate) (string, error) {
 			if len(p)-1 < 2 {
 				return "", fmt.Errorf("hello response too short")
 			}
+			// HELLO has the same layout in every protocol version. Anything
+			// else is only read once the version is known to be supported.
 			ver := uint16(p[1]) | uint16(p[2])<<8
-			if ver != proto.ProtoVersion {
-				return fmt.Sprintf("This device uses protocol version %d, but this configurator supports version %d. "+
-					"Use the configurator from the same release as the firmware.", ver, proto.ProtoVersion), nil
+			if reason := proto.Compatibility(ver, proto.HelloFirmwareVersion(p[1:])); reason != "" {
+				return reason, nil
 			}
 			err = proto.Decode(p[1:], &h)
 			break
@@ -606,17 +628,22 @@ func (m *Manager) handshake(c Candidate) (string, error) {
 	var wantCfg proto.Config
 	var wantCal proto.Calibration
 	var wantTel proto.Telemetry
-	var wantLim proto.Limits
 	if int(h.ConfigSize) != len(proto.Encode(wantCfg)) || int(h.CalSize) != len(proto.Encode(wantCal)) ||
-		int(h.TelemetrySize) != len(proto.Encode(wantTel)) || int(h.LimitsSize) != len(proto.Encode(wantLim)) ||
+		int(h.TelemetrySize) != len(proto.Encode(wantTel)) || int(h.LimitsSize) != proto.LimitsSize(h.ProtoVersion) ||
 		h.ConfigVersion != proto.ConfigVersion || h.CalVersion != proto.CalVersion {
-		return "The firmware's data format does not match this configurator. Use the configurator from the same release as the firmware.", nil
+		return fmt.Sprintf("Firmware %s (protocol %d) reports a data format this configurator does not know. "+
+			"It stopped after identifying the device, and nothing on it was changed. "+
+			"Use the configurator from the same release as the firmware.", h.FwVersion, h.ProtoVersion), nil
 	}
 
-	var lim proto.Limits
 	var cfg proto.Config
 	var cal proto.Calibration
-	if err := m.read(proto.CmdGetLimits, &lim); err != nil {
+	lp, err := m.readRaw(proto.CmdGetLimits)
+	if err != nil {
+		return "", fmt.Errorf("reading limits: %w", err)
+	}
+	lim, err := proto.DecodeLimits(lp, h.ProtoVersion)
+	if err != nil {
 		return "", fmt.Errorf("reading limits: %w", err)
 	}
 	if err := m.read(proto.CmdReadConfig, &cfg); err != nil {
@@ -632,6 +659,18 @@ func (m *Manager) handshake(c Candidate) (string, error) {
 		logbuf.Errorf("The device restarted %d times in a row and is running in SAFE MODE with default settings. Saving a configuration or a factory reset fixes this.", h.CrashCount)
 	} else if h.ResetReason == proto.ResetWatchdog {
 		logbuf.Warnf("The device recovered from a hang or crash (watchdog reset).")
+	}
+	if h.ProtoVersion < proto.ProtoVersion {
+		f := proto.FeaturesOf(h.ProtoVersion)
+		var missing []string
+		if !f.Turbo {
+			missing = append(missing, "turbo")
+		}
+		if !f.Bootloader {
+			missing = append(missing, "flashing mode")
+		}
+		logbuf.Warnf("This firmware is older than the configurator (protocol %d, current %d). It works, but without: %s. "+
+			"Update the firmware to use them.", h.ProtoVersion, proto.ProtoVersion, strings.Join(missing, ", "))
 	}
 	if h.Flags&proto.HelloStorageEmpty != 0 {
 		logbuf.Infof("No saved settings on the device yet - using defaults.")
@@ -907,6 +946,10 @@ func (m *Manager) runOp(op Op) (ConnState, *proto.Config, error) {
 		return Rebooting, nil, nil
 
 	case OpBootloader:
+		if !m.Snapshot().Features().Bootloader {
+			fail("this firmware has no flashing mode yet; update it once with the BOOT button", nil)
+			return Ready, nil, nil
+		}
 		p, err := simple(proto.CmdBootloader, time.Second, "")
 		if err != nil || p[0] != proto.StatusOk {
 			return Ready, nil, err

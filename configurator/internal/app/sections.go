@@ -608,6 +608,10 @@ func (a *App) turboRow(i int, ix, yy, iw float32) {
 	id := c.ID("btn", i, "turbo")
 	rowH := a.S(ui.RowH)
 	lim := &a.snap.Limits
+	if !a.snap.Features().Turbo {
+		c.TextIn(ui.TSmall, "Turbo needs newer firmware", ui.R(ix, yy, iw, rowH), 0, ui.ColTextFaint)
+		return
+	}
 
 	// "Turbo" label in the LEDs label column when the card is wide enough for it
 	sw, lw, gap := a.S(36), a.S(40), a.S(6)

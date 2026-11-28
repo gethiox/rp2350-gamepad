@@ -85,5 +85,28 @@ The configurator never decides what is valid.
 4. CI fails if `layout.json` is stale or if the Go structures or constants
    differ from it.
 
-A configurator refuses, with a clear message, to talk to firmware with a
-different protocol or data format version. Use matching releases.
+## Compatibility between versions
+
+- `gp_hello_t` has the same layout in every version and must never
+  change. HELLO is how a configurator identifies any firmware, including
+  firmware newer than itself.
+- The configurator supports firmware from protocol `MinProtoVersion` up to
+  `ProtoVersion` (`configurator/internal/proto/compat.go`). It reads and
+  writes everything in the layout of the firmware's own version, hides
+  features that firmware lacks (`FeaturesOf`), and drops them from
+  imported backups (`StripUnsupported`).
+- Firmware newer than the configurator is identified from HELLO and then
+  left alone. Nothing else is sent, no operation is accepted, and the
+  message says which side to update. The same happens for firmware older
+  than `MinProtoVersion`, or with an unknown data format version.
+- When you bump `GP_PROTO_VERSION`, describe the previous version's
+  differences in `compat.go` rather than raising `MinProtoVersion`. CI
+  runs the configurator against the v1.0.0 simulator, built from its
+  tag, to keep the oldest supported release working.
+
+Protocol versions:
+
+| Protocol | Firmware | Changes |
+|---|---|---|
+| 1 | v1.0.0 | first release |
+| 2 | v1.1.0 | button turbo fields (`GP_F_BUTTON_TURBO_*`, longer `gp_limits_t`), BOOTLOADER command |

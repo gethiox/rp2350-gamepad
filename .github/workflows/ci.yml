@@ -75,6 +75,14 @@ jobs:
         run: |
           cmake -S firmware/host -B build/host -G Ninja -DCMAKE_BUILD_TYPE=Debug
           cmake --build build/host --target rp2350-gamepad-sim
+      # The configurator must keep working with older firmware: test it
+      # against the simulator of the oldest supported release, too.
+      - name: Build the v1.0.0 firmware simulator (oldest supported firmware)
+        run: |
+          git fetch --no-tags --depth 1 origin tag v1.0.0
+          git worktree add --detach "$RUNNER_TEMP/fw-v1.0.0" v1.0.0
+          cmake -S "$RUNNER_TEMP/fw-v1.0.0/firmware/host" -B build/host-v1.0.0 -G Ninja -DCMAKE_BUILD_TYPE=Debug
+          cmake --build build/host-v1.0.0 --target rp2350-gamepad-sim
       - name: gofmt
         working-directory: configurator
         run: test -z "$(gofmt -l . | tee /dev/stderr)"
@@ -85,6 +93,7 @@ jobs:
         working-directory: configurator
         env:
           RP2350_GAMEPAD_SIM: ${{ github.workspace }}/build/host/rp2350-gamepad-sim
+          RP2350_GAMEPAD_SIM_V1: ${{ github.workspace }}/build/host-v1.0.0/rp2350-gamepad-sim
         run: go test -race -count=1 ./...
 
   configurator-build:

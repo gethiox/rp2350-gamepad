@@ -285,6 +285,9 @@ enum {
 #define GP_RESET_WATCHDOG 1 // watchdog timeout (hang or crash)
 #define GP_RESET_REQUESTED 2 // reboot after save / command
 
+// HELLO payload. Its layout is the same in every protocol version and must
+// never change: configurators use it to identify any firmware, also firmware
+// newer than themselves (see docs/protocol.md). Only new flags may be added.
 typedef struct {
 	uint16_t proto_version;
 	uint16_t config_version;
@@ -354,7 +357,7 @@ enum {
 	GP_F_LED_COUNT,
 	GP_F_AXIS_LED_EFFECT,
 	GP_F_BUTTON_TURBO_RATE,
-	GP_F_BUTTON_TURBO_DUTY, // 50
+	GP_F_BUTTON_TURBO_DUTY, // 49
 	GP_F_COUNT
 };
 

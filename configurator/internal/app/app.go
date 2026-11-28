@@ -376,7 +376,13 @@ func (a *App) importBackup(path string) {
 	a.dialog = dlgNone
 	logbuf.Infof("Imported %s (exported %s from firmware %s). Review the changes and press Save.", filepath.Base(path),
 		b.Created.Local().Format("2006-01-02 15:04"), b.Firmware)
-	a.toast("Backup loaded as unsaved changes - review and Save", ui.ColAccent)
+	if dropped := proto.StripUnsupported(&a.ed.Draft, a.snap.Features()); len(dropped) > 0 {
+		logbuf.Warnf("The backup uses settings this firmware does not support, so they were left out: %s. "+
+			"Update the firmware to use them.", strings.Join(dropped, "; "))
+		a.toast("Backup loaded without "+strings.Join(dropped, "; ")+" (needs newer firmware) - review and Save", ui.ColWarn)
+	} else {
+		a.toast("Backup loaded as unsaved changes - review and Save", ui.ColAccent)
+	}
 	if b.Calibration != nil && *b.Calibration != a.snap.Calibration {
 		cal := *b.Calibration
 		a.ask("Restore calibration too?",
