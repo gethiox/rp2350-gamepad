@@ -76,10 +76,11 @@ const (
 	OpFactoryReset
 	OpResetCalibration
 	OpReboot
+	OpBootloader
 )
 
 var opNames = [...]string{"Save configuration", "Restore calibration", "Start calibration", "Finish calibration",
-	"Cancel calibration", "Factory reset", "Reset calibration", "Reboot"}
+	"Cancel calibration", "Factory reset", "Reset calibration", "Reboot", "Enter flashing mode"}
 
 func (k OpKind) String() string { return opNames[k] }
 
@@ -685,6 +686,9 @@ func (m *Manager) serve() (ConnState, *proto.Config) {
 			if next == Rebooting {
 				return Rebooting, exp
 			}
+			if next == Disconnected {
+				return Disconnected, nil
+			}
 			continue
 		}
 
@@ -901,6 +905,18 @@ func (m *Manager) runOp(op Op) (ConnState, *proto.Config, error) {
 		}
 		m.setBusy("Restarting…")
 		return Rebooting, nil, nil
+
+	case OpBootloader:
+		p, err := simple(proto.CmdBootloader, time.Second, "")
+		if err != nil || p[0] != proto.StatusOk {
+			return Ready, nil, err
+		}
+		// The device comes back as a USB drive, not as this serial port, and
+		// only returns once new firmware is copied to it: treat it as gone.
+		logbuf.Infof("The device is restarting into flashing mode. Copy a .uf2 file to the drive it shows up as.")
+		m.report(Result{Kind: op.Kind, OK: true, Message: "the device is in flashing mode"})
+		m.sleep(400 * time.Millisecond) // let the serial port disappear
+		return Disconnected, nil, nil
 	}
 	return Ready, nil, nil
 }

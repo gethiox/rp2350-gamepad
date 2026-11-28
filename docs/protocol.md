@@ -44,6 +44,7 @@ That header is the single source of truth.
 | 0x0E | FACTORY_RESET | – | status, then the settings are erased and the device restarts |
 | 0x0F | REBOOT | – | status, then the device restarts |
 | 0x10 | RESET_CALIBRATION | – | status (calibration defaults, stored) |
+| 0x11 | BOOTLOADER | – | status, then the device restarts into the boot ROM's USB bootloader (the `RP2350` UF2 drive), as if BOOT were held; settings are kept |
 | 0x70 | SIM_INPUT | `gp_sim_input_t` | simulator builds only |
 
 An error list is `status, count, truncated, reserved` followed by `count`

@@ -40,7 +40,8 @@ works for any DIY joystick, button box or gamepad.
    [latest release](https://github.com/gethiox/rp2350-gamepad/releases/latest).
    Hold the board's **BOOT** (BOOTSEL) button while plugging it in; a drive
    called `RP2350` appears. Copy the `.uf2` file onto it. The board restarts
-   as a gamepad.
+   as a gamepad. To update it later you don't need the button: use
+   **⋯ → Enter flashing mode…** in the configurator.
 2. **Get the configurator** for your system from the same release:
    - **Windows:** unzip and run `rp2350-gamepad-configurator.exe`. If
      SmartScreen warns about an unknown publisher, choose *More info →
@@ -172,6 +173,11 @@ You don't need to reflash the firmware.
   - If you changed the USB vendor/product ID earlier, add it under
     *Settings → Devices to look for*.
   - Try another cable; some cables only carry power.
+- **No `RP2350` drive appears when you hold BOOT:** unplug every power
+  source first, because BOOT only counts while the board starts. If the
+  device runs this firmware, use **⋯ → Enter flashing mode…** instead. If
+  the button itself is broken, bridge its two contacts with tweezers while
+  plugging in, or flash over SWD with a debug probe.
 - **A stick moves the wrong way:** calibrate it again (push *up*, rotate
   *clockwise*). If it is still wrong, use *Adjust* on the stick.
 - **LEDs flicker:** turn off *Smooth dimming*.

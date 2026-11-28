@@ -258,6 +258,7 @@ enum {
 	GP_CMD_FACTORY_RESET	 = 0x0E, // -> status, then erases storage and reboots
 	GP_CMD_REBOOT			 = 0x0F, // -> status, then reboots
 	GP_CMD_RESET_CALIBRATION = 0x10, // -> status; calibration back to defaults (saved)
+	GP_CMD_BOOTLOADER		 = 0x11, // -> status, then restarts into the USB bootloader (UF2 drive)
 	GP_CMD_SIM_INPUT		 = 0x70, // simulator only: gp_sim_input_t -> status
 };
 

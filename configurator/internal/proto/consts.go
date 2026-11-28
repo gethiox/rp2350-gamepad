@@ -75,6 +75,7 @@ const (
 	CmdFactoryReset       = 14
 	CmdReboot             = 15
 	CmdResetCalibration   = 16
+	CmdBootloader         = 17
 	CmdSimInput           = 112
 	StatusOk              = 0
 	StatusInvalid         = 1
@@ -236,6 +237,7 @@ var cConstants = map[string]int64{
 	"GP_CMD_FACTORY_RESET":       CmdFactoryReset,
 	"GP_CMD_REBOOT":              CmdReboot,
 	"GP_CMD_RESET_CALIBRATION":   CmdResetCalibration,
+	"GP_CMD_BOOTLOADER":          CmdBootloader,
 	"GP_CMD_SIM_INPUT":           CmdSimInput,
 	"GP_STATUS_OK":               StatusOk,
 	"GP_STATUS_INVALID":          StatusInvalid,

@@ -55,6 +55,9 @@ void   hal_cdc_flush(void);
 void hal_watchdog_feed(void);
 // Reboot now (the app delays this itself so responses can be flushed).
 void hal_reboot(void);
+// Restart into the boot ROM's USB bootloader (UF2 drive + picotool), as if
+// BOOTSEL were held at power-up. Does not return on the device.
+void hal_reboot_bootloader(void);
 
 #ifdef GP_HOST_BUILD
 // Simulator only: override inputs (GP_CMD_SIM_INPUT).

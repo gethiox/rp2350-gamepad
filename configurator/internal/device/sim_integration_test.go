@@ -164,6 +164,22 @@ func TestSimSaveRebootVerify(t *testing.T) {
 	}
 }
 
+// The simulator has no bootloader: it exits as if restarting and comes back
+// unchanged, like a device that was flashed with the same firmware.
+func TestSimBootloader(t *testing.T) {
+	m := simManager(t)
+	cfg := m.Snapshot().Config
+	m.Do(Op{Kind: OpBootloader})
+	if r := waitResult(t, m, OpBootloader); !r.OK {
+		t.Fatalf("bootloader: %+v", r)
+	}
+	time.Sleep(200 * time.Millisecond)
+	s := waitState(t, m, Ready, 10*time.Second)
+	if s.Config != cfg {
+		t.Fatal("settings changed after entering flashing mode")
+	}
+}
+
 func TestSimCalibrationAndPreview(t *testing.T) {
 	m := simManager(t)
 	m.Do(Op{Kind: OpCalStart})

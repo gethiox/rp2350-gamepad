@@ -88,7 +88,7 @@ static uint32_t last_awake;
 static bool		sleeping;
 
 // pending reboot / reset
-enum { PENDING_NONE, PENDING_REBOOT, PENDING_FACTORY_RESET };
+enum { PENDING_NONE, PENDING_REBOOT, PENDING_FACTORY_RESET, PENDING_BOOTLOADER };
 static int		pending;
 static uint32_t pending_at;
 
@@ -714,6 +714,12 @@ static void handle_frame(void* ctx, uint8_t cmd, const uint8_t* p, uint16_t len)
 		schedule(PENDING_REBOOT);
 		break;
 
+	case GP_CMD_BOOTLOADER:
+		gp_calib_cancel(&calib);
+		respond(cmd, GP_STATUS_OK, NULL, 0);
+		schedule(PENDING_BOOTLOADER);
+		break;
+
 #ifdef GP_HOST_BUILD
 	case GP_CMD_SIM_INPUT:
 		if (!payload_is(len, sizeof(gp_sim_input_t), cmd))
@@ -771,7 +777,10 @@ void gp_app_task(void) {
 			hal_watchdog_feed();
 			gp_storage_erase_all(&storage);
 		}
-		hal_reboot();
+		if (pending == PENDING_BOOTLOADER)
+			hal_reboot_bootloader();
+		else
+			hal_reboot();
 		return;
 	}
 

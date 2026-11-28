@@ -1174,6 +1174,27 @@ static void test_app_hid_rate_and_factory_reset(void) {
 	CHECK(hello().flags & GP_HELLO_STORAGE_EMPTY);
 }
 
+static void test_app_bootloader(void) {
+	hal_host_erase_flash();
+	boot(false);
+	gp_config_t c = read_config();
+	CHECK(cmd(GP_CMD_WRITE_CONFIG, &c, sizeof(c))->data[0] == GP_STATUS_OK);
+	advance(300000);
+	boot(false);
+	CHECK(cmd(GP_CMD_CAL_START, NULL, 0)->data[0] == GP_STATUS_OK);
+	CHECK(cmd(GP_CMD_BOOTLOADER, NULL, 0)->data[0] == GP_STATUS_OK);
+	CHECK(!(telemetry().state & GP_STATE_CALIBRATING));
+	CHECK(cmd(GP_CMD_READ_CONFIG, NULL, 0)->data[0] == GP_STATUS_BAD_STATE); // about to restart
+	CHECK(!hal_host.reboot_requested); // waits for the response to go out
+	advance(300000);
+	CHECK(hal_host.bootloader_requested);
+	CHECK(hal_host.reboot_requested);
+	// the settings are kept
+	boot(false);
+	CHECK(!(hello().flags & GP_HELLO_STORAGE_EMPTY));
+	CHECK(!hal_host.bootloader_requested);
+}
+
 static void test_app_button_reset_hold(void) {
 	hal_host_erase_flash();
 	boot(false);
@@ -1213,7 +1234,7 @@ static void test_app_command_fuzz(void) {
 	uint8_t payload[GP_PROTO_MAX_PAYLOAD];
 	for (int k = 0; k < 3000; k++) {
 		uint8_t c = (uint8_t)(rnd() % 0x20);
-		if (c == GP_CMD_WRITE_CONFIG || c == GP_CMD_FACTORY_RESET || c == GP_CMD_REBOOT)
+		if (c == GP_CMD_WRITE_CONFIG || c == GP_CMD_FACTORY_RESET || c == GP_CMD_REBOOT || c == GP_CMD_BOOTLOADER)
 			continue;
 		uint16_t len = (uint16_t)(rnd() % 2 ? rnd() % 64 : (rnd() % 2 ? sizeof(gp_config_t) : sizeof(gp_calibration_t)));
 		for (int i = 0; i < len; i++)
@@ -1263,6 +1284,7 @@ int main(void) {
 	RUN(test_app_turbo);
 	RUN(test_app_preview_and_sleep);
 	RUN(test_app_hid_rate_and_factory_reset);
+	RUN(test_app_bootloader);
 	RUN(test_app_button_reset_hold);
 	RUN(test_app_command_fuzz);
 	printf("\n%d checks, %d failures\n", checks, failures);

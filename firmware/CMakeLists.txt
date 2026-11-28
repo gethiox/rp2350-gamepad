@@ -103,6 +103,7 @@ set_source_files_properties(
 
 
 target_link_libraries(rp2350-gamepad PRIVATE
+    pico_bootrom
     pico_stdlib
     pico_unique_id
     hardware_adc
