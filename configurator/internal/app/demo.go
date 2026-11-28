@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"strings"
 
+	rl "github.com/gen2brain/raylib-go/raylib"
+
 	"github.com/gethiox/rp2350-gamepad/configurator/internal/device"
 	"github.com/gethiox/rp2350-gamepad/configurator/internal/logbuf"
 	"github.com/gethiox/rp2350-gamepad/configurator/internal/model"
@@ -13,7 +15,7 @@ import (
 // SetDemo schedules developer actions (used to produce documentation
 // screenshots against the simulator): comma separated list of
 // nav:<section>, log, dialog:<settings|import|about|reset>, edit, sticks,
-// calibrate, menu, color, pins, chain, ledpop, logsel, turbo.
+// calibrate, menu, color, pins, chain, ledpop, logsel, turbo, mouse:<x>:<y>.
 func (a *App) SetDemo(spec string) {
 	if spec != "" {
 		a.demoSteps = strings.Split(spec, ",")
@@ -100,6 +102,10 @@ func (a *App) runDemo() {
 		a.mgr.Do(device.Op{Kind: device.OpCalStart})
 	case step == "menu":
 		c.OpenPopup(c.ID("mainmenu"))
+	case strings.HasPrefix(step, "mouse:"): // move the pointer, e.g. to show a tooltip
+		var x, y int32
+		fmt.Sscanf(strings.TrimPrefix(step, "mouse:"), "%d:%d", &x, &y)
+		rl.SetMousePosition(int(x), int(y))
 	case step == "color":
 		c.OpenPopup(c.ID(c.ID("axis", 0), "col"))
 	case step == "chain":

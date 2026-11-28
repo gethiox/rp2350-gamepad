@@ -18,9 +18,15 @@ import (
 
 func simManager(t *testing.T) *Manager {
 	t.Helper()
-	bin := os.Getenv("RP2350_GAMEPAD_SIM")
+	return simManagerFrom(t, "RP2350_GAMEPAD_SIM")
+}
+
+// simManagerFrom runs the simulator binary named by environment variable env.
+func simManagerFrom(t *testing.T, env string) *Manager {
+	t.Helper()
+	bin := os.Getenv(env)
 	if bin == "" {
-		t.Skip("RP2350_GAMEPAD_SIM not set")
+		t.Skip(env + " not set")
 	}
 	flash := filepath.Join(t.TempDir(), "flash.bin")
 	m := NewManager(&SimFinder{Binary: bin, Args: []string{"--flash", flash}}, []settings.DeviceID{settings.DefaultDeviceID})

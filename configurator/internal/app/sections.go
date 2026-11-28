@@ -608,6 +608,7 @@ func (a *App) turboRow(i int, ix, yy, iw float32) {
 	id := c.ID("btn", i, "turbo")
 	rowH := a.S(ui.RowH)
 	lim := &a.snap.Limits
+	fs := a.snap.Features().Status(proto.FeatTurbo)
 
 	// "Turbo" label in the LEDs label column when the card is wide enough for it
 	sw, lw, gap := a.S(36), a.S(40), a.S(6)
@@ -618,6 +619,19 @@ func (a *App) turboRow(i int, ix, yy, iw float32) {
 	}
 	on := bt.Flags&proto.BtnTurbo != 0
 	srect := ui.R(fx, yy, sw, rowH)
+	if !fs.Available {
+		// shown, but greyed out: the firmware has no turbo
+		off := false
+		c.Switch(c.ID(id, "sw"), srect, &off, ui.FieldState{Disabled: true})
+		x := fx + sw + a.S(8)
+		if fx == ix {
+			c.TextIn(ui.TSmall, "Turbo", ui.R(x, yy, iw, rowH), 0, ui.ColTextFaint)
+			tw, _ := c.Measure(ui.TSmall, "Turbo")
+			x += tw + a.S(10)
+		}
+		a.outdatedNote(c.ID(id, "old"), ui.R(x, yy, ix+iw-x, rowH), fs.Note)
+		return
+	}
 	if c.Switch(c.ID(id, "sw"), srect, &on, st(on != (bb.Flags&proto.BtnTurbo != 0), a.errFor(proto.FButtonFlags, i))) {
 		if on {
 			bt.Flags |= proto.BtnTurbo
@@ -646,6 +660,10 @@ func (a *App) turboRow(i int, ix, yy, iw float32) {
 	})
 
 	x := fx + sw + a.S(8)
+	if fs.Outdated { // an older form of turbo: configurable, but say so
+		a.outdatedNote(c.ID(id, "old"), ui.R(x, yy, a.S(15), rowH), fs.Note)
+		x += a.S(23)
+	}
 	avail := ix + iw - x
 	if !on {
 		if fx == ix { // no label column: name the switch next to it
